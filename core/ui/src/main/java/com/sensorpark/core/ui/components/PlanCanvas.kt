@@ -5,14 +5,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,7 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Accessible
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +57,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.sensorpark.core.ui.R
 import com.sensorpark.core.ui.theme.SensorParkTheme
 import com.sensorpark.domain.model.Category
@@ -146,7 +154,19 @@ fun decodePlanImageBitmap(base64: String): ImageBitmap? = try {
 
 private val PlanBoxShape = RoundedCornerShape(16.dp)
 private val PinSize = 34.dp
+private const val MaxZoom = 4f
+private const val ZoomStep = 1.4f
 private val PlanArLocale = Locale.forLanguageTag("es-AR")
+
+private fun clampPan(pan: Offset, scale: Float, planSize: IntSize): Offset {
+    if (scale <= 1.01f || planSize.width <= 0 || planSize.height <= 0) return Offset.Zero
+    val maxX = (planSize.width * (scale - 1f)) / 2f
+    val maxY = (planSize.height * (scale - 1f)) / 2f
+    return Offset(
+        x = pan.x.coerceIn(-maxX, maxX),
+        y = pan.y.coerceIn(-maxY, maxY),
+    )
+}
 
 /**
  * Visor e interactivo del plano de un piso ([level]). Muestra la imagen del nivel y, encima, un
@@ -163,9 +183,12 @@ fun ParkingLevelPlanBox(
     modifier: Modifier = Modifier,
     selectedSpotId: String? = null,
     editable: Boolean = false,
+    fillContainer: Boolean = false,
+    showZoomControls: Boolean = false,
     isSpotEligible: (Spot) -> Boolean = { true },
     onSpotClick: (Spot) -> Unit = {},
     onTapImage: ((x: Float, y: Float) -> Unit)? = null,
+    onTapOutsideImage: (() -> Unit)? = null,
     onMoveSpot: ((Spot, x: Float, y: Float) -> Unit)? = null,
 ) {
     val bitmap = remember(level.imageBase64) { decodePlanImageBitmap(level.imageBase64) }
@@ -176,60 +199,81 @@ fun ParkingLevelPlanBox(
     var scale by remember(level.id) { mutableFloatStateOf(1f) }
     var pan by remember(level.id) { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var isPinTouchActive by remember(level.id) { mutableStateOf(false) }
 
     val currentOnTapImage by rememberUpdatedState(onTapImage)
+    val currentOnTapOutsideImage by rememberUpdatedState(onTapOutsideImage)
     val currentOnSpotClick by rememberUpdatedState(onSpotClick)
     val currentOnMoveSpot by rememberUpdatedState(onMoveSpot)
     val pinRadiusPx = with(LocalDensity.current) { (PinSize / 2).toPx() }
     val gridLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 
+    val containerModifier = if (fillContainer) {
+        modifier.fillMaxSize()
+    } else {
+        modifier.fillMaxWidth().aspectRatio(aspect)
+    }
+
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(aspect)
+        contentAlignment = Alignment.Center,
+        modifier = containerModifier
             .clip(PlanBoxShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow, PlanBoxShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PlanBoxShape)
-            .onSizeChanged { boxSize = it },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(level.id, editable) {
-                    detectTransformGestures { _, panChange, zoomChange, _ ->
-                        val newScale = (scale * zoomChange).coerceIn(1f, 3.5f)
-                        val maxX = (size.width * (newScale - 1f)) / 2f
-                        val maxY = (size.height * (newScale - 1f)) / 2f
-                        scale = newScale
-                        pan = if (newScale <= 1.01f) {
-                            Offset.Zero
-                        } else {
-                            Offset(
-                                x = (pan.x + panChange.x).coerceIn(-maxX, maxX),
-                                y = (pan.y + panChange.y).coerceIn(-maxY, maxY),
-                            )
-                        }
-                    }
-                }
-                .then(
-                    if (editable && currentOnTapImage != null) {
-                        Modifier.pointerInput(level.id, scale, pan, boxSize) {
-                            detectTapGestures { tapOffset ->
-                                if (boxSize.width > 0 && boxSize.height > 0) {
-                                    val centerX = boxSize.width / 2f
-                                    val centerY = boxSize.height / 2f
-                                    val contentX = (tapOffset.x - centerX - pan.x) / scale + centerX
-                                    val contentY = (tapOffset.y - centerY - pan.y) / scale + centerY
-                                    val normX = (contentX / boxSize.width).coerceIn(0.04f, 0.96f)
-                                    val normY = (contentY / boxSize.height).coerceIn(0.04f, 0.96f)
-                                    currentOnTapImage?.invoke(normX, normY)
+            .pointerInput(level.id) {
+                awaitEachGesture {
+                    var panStarted = false
+                    var totalPan = Offset.Zero
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount >= 2) {
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (zoomChange != 1f || panChange != Offset.Zero) {
+                                val newScale = (scale * zoomChange).coerceIn(1f, MaxZoom)
+                                scale = newScale
+                                pan = clampPan(pan + panChange, newScale, boxSize)
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } else if (pressedCount == 1 && scale > 1.01f && !isPinTouchActive) {
+                            val canceled = event.changes.any { it.isConsumed }
+                            if (!canceled) {
+                                val panChange = event.calculatePan()
+                                if (!panStarted) {
+                                    totalPan += panChange
+                                    if (totalPan.getDistance() > touchSlop) {
+                                        panStarted = true
+                                    }
+                                }
+                                if (panStarted && panChange != Offset.Zero) {
+                                    pan = clampPan(pan + panChange, scale, boxSize)
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
                                 }
                             }
                         }
-                    } else {
-                        Modifier
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        if (currentOnTapOutsideImage != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(level.id) {
+                        detectTapGestures {
+                            currentOnTapOutsideImage?.invoke()
+                        }
                     },
-                )
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .aspectRatio(aspect)
+                .onSizeChanged { boxSize = it }
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -237,26 +281,46 @@ fun ParkingLevelPlanBox(
                     translationY = pan.y
                 },
         ) {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = level.name,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                // Fondo de respaldo cuando la imagen es sintética o está en pruebas.
-                Canvas(Modifier.fillMaxSize()) {
-                    val step = size.width / 8f
-                    var x = step
-                    while (x < size.width) {
-                        drawLine(gridLineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                        x += step
-                    }
-                    var y = step
-                    while (y < size.height) {
-                        drawLine(gridLineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                        y += step
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (editable && currentOnTapImage != null) {
+                            Modifier.pointerInput(level.id) {
+                                detectTapGestures { tapOffset ->
+                                    if (size.width > 0 && size.height > 0) {
+                                        val normX = (tapOffset.x / size.width).coerceIn(0.04f, 0.96f)
+                                        val normY = (tapOffset.y / size.height).coerceIn(0.04f, 0.96f)
+                                        currentOnTapImage?.invoke(normX, normY)
+                                    }
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = level.name,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    // Fondo de respaldo cuando la imagen es sintética o está en pruebas.
+                    Canvas(Modifier.fillMaxSize()) {
+                        val step = size.width / 8f
+                        var x = step
+                        while (x < size.width) {
+                            drawLine(gridLineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                            x += step
+                        }
+                        var y = step
+                        while (y < size.height) {
+                            drawLine(gridLineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                            y += step
+                        }
                     }
                 }
             }
@@ -271,9 +335,11 @@ fun ParkingLevelPlanBox(
                             yFraction = pos.y,
                             boxSize = boxSize,
                             pinRadiusPx = pinRadiusPx,
+                            currentScale = scale,
                             selected = spot.id == selectedSpotId,
                             editable = editable,
                             eligible = editable || isSpotEligible(spot),
+                            onPinTouchActiveChange = { active -> isPinTouchActive = active },
                             onClick = { currentOnSpotClick(spot) },
                             onDrag = { newX, newY -> currentOnMoveSpot?.invoke(spot, newX, newY) },
                         )
@@ -282,7 +348,28 @@ fun ParkingLevelPlanBox(
             }
         }
 
-        if (scale > 1.05f) {
+        if (showZoomControls) {
+            PlanZoomControls(
+                scale = scale,
+                onZoomIn = {
+                    val next = (scale * ZoomStep).coerceAtMost(MaxZoom)
+                    scale = next
+                    pan = clampPan(pan, next, boxSize)
+                },
+                onZoomOut = {
+                    val next = (scale / ZoomStep).coerceAtLeast(1f)
+                    scale = next
+                    pan = clampPan(pan, next, boxSize)
+                },
+                onResetZoom = {
+                    scale = 1f
+                    pan = Offset.Zero
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp),
+            )
+        } else if (scale > 1.05f) {
             Surface(
                 onClick = {
                     scale = 1f
@@ -290,7 +377,7 @@ fun ParkingLevelPlanBox(
                 },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp),
@@ -306,15 +393,85 @@ fun ParkingLevelPlanBox(
 }
 
 @Composable
+private fun PlanZoomControls(
+    scale: Float,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onResetZoom: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = scale > 1.02f, role = Role.Button, onClick = onZoomOut),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Remove,
+                    contentDescription = stringResource(R.string.plan_zoom_out),
+                    tint = if (scale > 1.02f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = scale > 1.02f, role = Role.Button, onClick = onResetZoom)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = if (scale <= 1.05f) {
+                        stringResource(R.string.plan_reset_zoom)
+                    } else {
+                        String.format(PlanArLocale, "%.1fx", scale)
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (scale > 1.05f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = scale < MaxZoom - 0.02f, role = Role.Button, onClick = onZoomIn),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.plan_zoom_in),
+                    tint = if (scale < MaxZoom - 0.02f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SpotPlanCirclePin(
     spot: Spot,
     xFraction: Float,
     yFraction: Float,
     boxSize: IntSize,
     pinRadiusPx: Float,
+    currentScale: Float,
     selected: Boolean,
     editable: Boolean,
     eligible: Boolean,
+    onPinTouchActiveChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onDrag: (Float, Float) -> Unit,
 ) {
@@ -331,7 +488,10 @@ private fun SpotPlanCirclePin(
     var dragX by remember(spot.id) { mutableFloatStateOf(xFraction) }
     var dragY by remember(spot.id) { mutableFloatStateOf(yFraction) }
     var isDragging by remember(spot.id) { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
     val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnPinTouchActiveChange by rememberUpdatedState(onPinTouchActiveChange)
+    val scaleState by rememberUpdatedState(currentScale)
 
     LaunchedEffect(xFraction, yFraction, isDragging) {
         if (!isDragging) {
@@ -345,32 +505,66 @@ private fun SpotPlanCirclePin(
         selected = selected,
         eligible = eligible,
         modifier = Modifier
+            .zIndex(if (selected) 1f else 0f)
             .offset {
                 val px = (dragX * boxSize.width - pinRadiusPx).roundToInt()
                 val py = (dragY * boxSize.height - pinRadiusPx).roundToInt()
                 IntOffset(px, py)
             }
-            .clickable(
-                enabled = editable || spot.status == SpotStatus.FREE,
-                role = Role.Button,
-                onClick = onClick,
-            )
             .then(
                 if (editable && boxSize.width > 0 && boxSize.height > 0) {
                     Modifier.pointerInput(spot.id, boxSize) {
-                        detectDragGestures(
-                            onDragStart = { isDragging = true },
-                            onDragEnd = { isDragging = false },
-                            onDragCancel = { isDragging = false },
-                        ) { change, dragAmount ->
-                            change.consume()
-                            dragX = (dragX + dragAmount.x / boxSize.width).coerceIn(0.04f, 0.96f)
-                            dragY = (dragY + dragAmount.y / boxSize.height).coerceIn(0.04f, 0.96f)
-                            currentOnDrag(dragX, dragY)
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = true)
+                            down.consume()
+                            currentOnPinTouchActiveChange(true)
+                            var dragging = false
+                            var totalMove = Offset.Zero
+                            val slop = viewConfiguration.touchSlop / scaleState.coerceAtLeast(1f)
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pressedCount = event.changes.count { it.pressed }
+                                    if (pressedCount >= 2) {
+                                        currentOnPinTouchActiveChange(false)
+                                        break
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.pressed) {
+                                        val delta = change.positionChange()
+                                        if (!dragging) {
+                                            totalMove += delta
+                                            if (totalMove.getDistance() > slop) {
+                                                dragging = true
+                                                isDragging = true
+                                            }
+                                        }
+                                        if (dragging && delta != Offset.Zero) {
+                                            change.consume()
+                                            dragX = (dragX + delta.x / boxSize.width).coerceIn(0.04f, 0.96f)
+                                            dragY = (dragY + delta.y / boxSize.height).coerceIn(0.04f, 0.96f)
+                                            currentOnDrag(dragX, dragY)
+                                        }
+                                    } else {
+                                        if (!dragging && !change.isConsumed) {
+                                            change.consume()
+                                            currentOnClick()
+                                        }
+                                        break
+                                    }
+                                } while (true)
+                            } finally {
+                                isDragging = false
+                                currentOnPinTouchActiveChange(false)
+                            }
                         }
                     }
                 } else {
-                    Modifier
+                    Modifier.clickable(
+                        enabled = spot.status == SpotStatus.FREE,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
                 },
             )
             .semantics(mergeDescendants = true) { contentDescription = description },

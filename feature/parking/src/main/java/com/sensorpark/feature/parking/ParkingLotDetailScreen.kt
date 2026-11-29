@@ -286,6 +286,7 @@ private fun Detail(
                         ParkingLevelPlanBox(
                             level = currentPlan,
                             spots = spotsOnPlan,
+                            showZoomControls = true,
                             isSpotEligible = { it.canBeReservedBy(userCategory) },
                             onSpotClick = handleSpotSelection,
                         )

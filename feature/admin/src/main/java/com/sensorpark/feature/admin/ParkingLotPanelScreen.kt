@@ -82,6 +82,7 @@ private enum class PanelTab(val title: Int) {
 @Composable
 fun ParkingLotPanelScreen(
     parkingLotId: String,
+    onEditPlan: (spotId: String?) -> Unit = {},
     vm: ParkingLotPanelViewModel = hiltViewModel(),
     formVm: ParkingLotFormViewModel = hiltViewModel(),
 ) {
@@ -91,12 +92,17 @@ fun ParkingLotPanelScreen(
     when (val current = result) {
         null -> LoadingContent()
         is DataResult.Failure -> ErrorContent(current.reason, onRetry = vm::retry)
-        is DataResult.Success -> Panel(current.value, vm, formVm)
+        is DataResult.Success -> Panel(current.value, onEditPlan, vm, formVm)
     }
 }
 
 @Composable
-private fun Panel(lot: ParkingLot, vm: ParkingLotPanelViewModel, formVm: ParkingLotFormViewModel) {
+private fun Panel(
+    lot: ParkingLot,
+    onEditPlan: (spotId: String?) -> Unit,
+    vm: ParkingLotPanelViewModel,
+    formVm: ParkingLotFormViewModel,
+) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -140,7 +146,7 @@ private fun Panel(lot: ParkingLot, vm: ParkingLotPanelViewModel, formVm: Parking
         }
         when (PanelTab.entries[selected]) {
             PanelTab.SPOTS -> SpotsTab(vm)
-            PanelTab.PLAN -> PlanTab(vm)
+            PanelTab.PLAN -> PlanTab(vm, onEditPlan = onEditPlan)
             PanelTab.TODAY -> TodayTab(vm)
             PanelTab.DETAILS -> ParkingLotDetailsTab(lot.id, formVm)
         }

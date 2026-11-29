@@ -46,6 +46,14 @@ sealed class Route(val pattern: String) {
         fun create(parkingLotId: String) = "parking-lot-panel/$parkingLotId"
     }
 
+    data object EditParkingLotPlan :
+        Route("parking-lot-panel/{$ARG_PARKING_LOT_ID}/plan?$ARG_SPOT_ID={$ARG_SPOT_ID}") {
+        fun create(parkingLotId: String, spotId: String? = null): String {
+            val base = "parking-lot-panel/$parkingLotId/plan"
+            return if (spotId == null) base else "$base?$ARG_SPOT_ID=${Uri.encode(spotId)}"
+        }
+    }
+
     data object CreateParkingLot : Route("create-parking-lot")
 
     // Todos
