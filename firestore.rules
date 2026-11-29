@@ -114,10 +114,10 @@ service cloud.firestore {
     }
 
     // Control del simulador de sensores (`config/simulator`: escenario, intervalo y pausa). Es una
-    // herramienta de desarrollo: sólo la lee y la escribe un ADMIN. La function que simula usa el
+    // herramienta de desarrollo: la lee y la escribe un administrador. La function que simula usa el
     // Admin SDK y no pasa por estas reglas.
     match /config/{docId} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin() || hasRole('PARKING_ADMIN');
     }
   }
 }
