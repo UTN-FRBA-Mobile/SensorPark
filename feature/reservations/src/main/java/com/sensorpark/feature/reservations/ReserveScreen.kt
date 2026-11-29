@@ -61,6 +61,7 @@ import com.sensorpark.core.ui.components.AvailabilityBadge
 import com.sensorpark.core.ui.components.ErrorContent
 import com.sensorpark.core.ui.components.LoadingContent
 import com.sensorpark.core.ui.components.formatAmount
+import com.sensorpark.core.ui.components.formatDistance
 import com.sensorpark.core.ui.components.formatDurationMinutes
 import com.sensorpark.core.ui.components.formatTime
 import com.sensorpark.core.ui.components.label
@@ -256,6 +257,23 @@ private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations
             Problem(
                 message = it.message(),
                 alternatives = state.alternatives,
+                spotType = state.spotType,
+                onSelectAlternative = { alternative ->
+                    when (alternative) {
+                        is ReserveAlternative.ShorterDuration -> {
+                            vm.setDuration(alternative.minutes)
+                            vm.dismissError()
+                        }
+                        ReserveAlternative.AnotherTime -> {
+                            vm.dismissError()
+                            pickingTime = true
+                        }
+                        is ReserveAlternative.NearestParkingLot -> {
+                            vm.selectParkingLot(alternative.parkingLot.id)
+                        }
+                        ReserveAlternative.AnotherParkingLot -> vm.dismissError()
+                    }
+                },
                 onDismiss = vm::dismissError,
                 waitlistAction = if (!state.canJoinWaitlist) null else {
                     {
@@ -269,7 +287,15 @@ private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations
             )
         }
         state.waitlist?.let { Joined(it, onOpenMyReservations) }
-        if (state.parkingLot != null) failureMessage(state)?.let { Problem(it, emptyList(), vm::dismissError) }
+        if (state.parkingLot != null) failureMessage(state)?.let {
+            Problem(
+                message = it,
+                alternatives = emptyList(),
+                spotType = state.spotType,
+                onSelectAlternative = {},
+                onDismiss = vm::dismissError,
+            )
+        }
     }
 
     if (pickingDate) {
@@ -343,6 +369,8 @@ private fun Joined(waitlist: WaitlistPosition, onOpenMyReservations: () -> Unit)
 private fun Problem(
     message: String,
     alternatives: List<ReserveAlternative>,
+    spotType: com.sensorpark.domain.model.SpotType,
+    onSelectAlternative: (ReserveAlternative) -> Unit,
     onDismiss: () -> Unit,
     waitlistAction: (@Composable () -> Unit)? = null,
 ) {
@@ -361,26 +389,63 @@ private fun Problem(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             alternatives.forEach { alternative ->
-                Text(
-                    text = "· " + stringResource(
-                        when (alternative) {
-                            is ReserveAlternative.ShorterDuration -> R.string.reserve_alternative_shorter
-                            ReserveAlternative.AnotherTime -> R.string.reserve_alternative_another_time
-                            ReserveAlternative.AnotherParkingLot -> R.string.reserve_alternative_another_lot
-                        },
-                        *when (alternative) {
-                            is ReserveAlternative.ShorterDuration ->
-                                arrayOf<Any>(formatDurationMinutes(alternative.minutes))
-                            else -> emptyArray()
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                when (alternative) {
+                    is ReserveAlternative.ShorterDuration -> {
+                        AlternativeButton(
+                            text = stringResource(
+                                R.string.reserve_alternative_shorter,
+                                formatDurationMinutes(alternative.minutes),
+                            ),
+                            onClick = { onSelectAlternative(alternative) },
+                        )
+                    }
+                    ReserveAlternative.AnotherTime -> {
+                        AlternativeButton(
+                            text = stringResource(R.string.reserve_alternative_another_time),
+                            onClick = { onSelectAlternative(alternative) },
+                        )
+                    }
+                    is ReserveAlternative.NearestParkingLot -> {
+                        val free = alternative.parkingLot.freeSpotsOf(spotType)
+                            .takeIf { it > 0 } ?: alternative.parkingLot.freeSpots
+                        AlternativeButton(
+                            text = stringResource(
+                                R.string.reserve_alternative_nearest_lot,
+                                alternative.parkingLot.name,
+                                formatDistance(alternative.distanceMeters),
+                                free,
+                            ),
+                            onClick = { onSelectAlternative(alternative) },
+                        )
+                    }
+                    ReserveAlternative.AnotherParkingLot -> {
+                        Text(
+                            text = "· " + stringResource(R.string.reserve_alternative_another_lot),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             waitlistAction?.invoke()
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.reserve_dismiss)) }
         }
+    }
+}
+
+@Composable
+private fun AlternativeButton(text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,15 @@ fun MyReservationsScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var cancelling by remember { mutableStateOf<Reservation?>(null) }
+    val scrollState = rememberScrollState()
+    var highlightedOffsetY by remember(reservationId) { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(reservationId, highlightedOffsetY) {
+        val targetY = highlightedOffsetY
+        if (reservationId != null && targetY != null && targetY > 0) {
+            scrollState.animateScrollTo(targetY)
+        }
+    }
 
     // Las cuentas regresivas necesitan una hora que avance.
     var now by remember { mutableStateOf(vm.now()) }
@@ -88,7 +99,7 @@ fun MyReservationsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -122,23 +133,31 @@ fun MyReservationsScreen(
             }
 
             state.active?.let { card ->
+                val isHighlighted = card.reservation.id == reservationId
                 SectionHeader(stringResource(R.string.my_reservations_active))
                 ActiveCard(
                     card = card,
                     now = now,
                     working = state.working,
-                    highlighted = card.reservation.id == reservationId,
+                    highlighted = isHighlighted,
                     onCheckIn = { onCheckIn(card.reservation.id) },
                     onCancel = { cancelling = card.reservation },
+                    modifier = Modifier.trackHighlightOffset(isHighlighted) {
+                        if (highlightedOffsetY == null) highlightedOffsetY = it
+                    },
                 )
             }
 
             if (state.upcoming.isNotEmpty()) {
                 SectionHeader(stringResource(R.string.my_reservations_upcoming))
                 state.upcoming.forEach { card ->
+                    val isHighlighted = card.reservation.id == reservationId
                     ReservationRow(
                         card = card,
-                        highlighted = card.reservation.id == reservationId,
+                        highlighted = isHighlighted,
+                        modifier = Modifier.trackHighlightOffset(isHighlighted) {
+                            if (highlightedOffsetY == null) highlightedOffsetY = it
+                        },
                         action = {
                             OutlinedButton(
                                 onClick = { cancelling = card.reservation },
@@ -174,7 +193,14 @@ fun MyReservationsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 SectionHeader(stringResource(R.string.my_reservations_history))
                 state.history.forEach { card ->
-                    ReservationRow(card = card, highlighted = card.reservation.id == reservationId)
+                    val isHighlighted = card.reservation.id == reservationId
+                    ReservationRow(
+                        card = card,
+                        highlighted = isHighlighted,
+                        modifier = Modifier.trackHighlightOffset(isHighlighted) {
+                            if (highlightedOffsetY == null) highlightedOffsetY = it
+                        },
+                    )
                 }
             }
 
@@ -225,9 +251,10 @@ private fun ActiveCard(
     highlighted: Boolean,
     onCheckIn: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -273,7 +300,7 @@ private fun ActiveCard(
                 )
                 OutlinedButton(
                     onClick = onCancel,
-                    enabled = !working,
+                    enabled = !working && !left.isZero,
                     shape = CircleShape,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
@@ -289,9 +316,14 @@ private fun ActiveCard(
 }
 
 @Composable
-private fun ReservationRow(card: ReservationCard, highlighted: Boolean, action: @Composable () -> Unit = {}) {
+private fun ReservationRow(
+    card: ReservationCard,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {},
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -307,6 +339,11 @@ private fun ReservationRow(card: ReservationCard, highlighted: Boolean, action: 
         }
     }
 }
+
+private fun Modifier.trackHighlightOffset(highlighted: Boolean, onOffset: (Int) -> Unit): Modifier =
+    if (!highlighted) this else onGloballyPositioned { coords ->
+        onOffset(coords.positionInParent().y.toInt())
+    }
 
 @Composable
 private fun Header(card: ReservationCard, highlighted: Boolean) {

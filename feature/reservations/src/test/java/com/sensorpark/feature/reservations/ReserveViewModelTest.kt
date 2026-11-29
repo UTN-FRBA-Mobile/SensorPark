@@ -212,6 +212,39 @@ class ReserveViewModelTest {
     }
 
     @Test
+    fun sinLugarSugiereElEstacionamientoConLugaresLibresMasCercanoYPermiteElegirlo() = runTest {
+        val closer = LOT.copy(
+            id = "abasto",
+            name = "Playa Abasto",
+            location = Coordinates(-34.6030, -58.4100),
+            freeSpots = 4,
+            freeSpotsByType = mapOf(SpotType.STANDARD to 4),
+        )
+        val farther = LOT.copy(
+            id = "obelisco",
+            name = "Playa Obelisco",
+            location = Coordinates(-34.6037, -58.3816),
+            freeSpots = 8,
+            freeSpotsByType = mapOf(SpotType.STANDARD to 8),
+        )
+        val world = World(lots = listOf(LOT, farther, closer))
+        world.reservations.createResult = ReservationOutcome.Rejected(ReservationRejection.NO_SPOTS)
+        val vm = world.viewModel()
+        collecting(vm)
+        vm.load(LOT.id)
+
+        vm.confirm()
+
+        val nearest = vm.state.value.alternatives.filterIsInstance<ReserveAlternative.NearestParkingLot>().single()
+        assertEquals("abasto", nearest.parkingLot.id)
+
+        vm.selectParkingLot(nearest.parkingLot.id)
+
+        assertEquals("abasto", vm.state.value.parkingLot?.id)
+        assertNull(vm.state.value.rejection)
+    }
+
+    @Test
     fun conOtroRechazoNoSeOfreceLaListaDeEspera() = runTest {
         val world = World()
         world.reservations.createResult = ReservationOutcome.Rejected(ReservationRejection.LIMIT_REACHED)
@@ -224,11 +257,14 @@ class ReserveViewModelTest {
         assertFalse(vm.state.value.canJoinWaitlist)
     }
 
-    private class World(category: Category = Category.STANDARD) {
+    private class World(
+        category: Category = Category.STANDARD,
+        lots: List<ParkingLot> = listOf(LOT),
+    ) {
         // 14:00Z es el mediodía de Buenos Aires: la franja por defecto cae dentro del horario.
         val clock: Clock = Clock.fixed(Instant.parse("2026-10-18T14:00:00Z"), ZoneOffset.UTC)
         val reservations = FakeReservationRepository()
-        val parkingLots = FakeParkingLotRepository(listOf(LOT))
+        val parkingLots = FakeParkingLotRepository(lots)
         val users = FakeUserRepository(category)
 
         fun viewModel() = ReserveViewModel(

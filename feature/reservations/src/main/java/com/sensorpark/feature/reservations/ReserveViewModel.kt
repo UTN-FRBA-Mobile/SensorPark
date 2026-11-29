@@ -2,9 +2,11 @@ package com.sensorpark.feature.reservations
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sensorpark.domain.geo.distanceMeters
 import com.sensorpark.domain.model.Category
 import com.sensorpark.domain.model.DataErrorReason
 import com.sensorpark.domain.model.DataResult
+import com.sensorpark.domain.model.NearbyParkingLot
 import com.sensorpark.domain.model.ParkingLot
 import com.sensorpark.domain.model.ReservationConfirmation
 import com.sensorpark.domain.model.ReservationOutcome
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,6 +63,8 @@ data class ReserveState(
     val waitlist: WaitlistPosition? = null,
     /** El lugar elegido en el plano; sin él se pide un tipo de lugar. */
     val picked: PickedSpot? = null,
+    /** El estacionamiento con lugares libres mas cercano al actual, para sugerirlo si no hay lugar. */
+    val nearbyAlternative: NearbyParkingLot? = null,
 ) {
     /** El tipo que se reserva: el del lugar elegido, o el de los chips. */
     val spotType: SpotType get() = picked?.type ?: form.spotType
@@ -93,7 +98,11 @@ data class ReserveState(
             val shorter = durations.lastOrNull { it < form.durationMinutes }
             if (shorter != null) add(ReserveAlternative.ShorterDuration(shorter))
             add(ReserveAlternative.AnotherTime)
-            add(ReserveAlternative.AnotherParkingLot)
+            if (nearbyAlternative != null) {
+                add(ReserveAlternative.NearestParkingLot(nearbyAlternative.parkingLot, nearbyAlternative.distanceMeters))
+            } else {
+                add(ReserveAlternative.AnotherParkingLot)
+            }
         }
 }
 
@@ -102,6 +111,8 @@ sealed interface ReserveAlternative {
     data class ShorterDuration(val minutes: Int) : ReserveAlternative
 
     data object AnotherTime : ReserveAlternative
+
+    data class NearestParkingLot(val parkingLot: ParkingLot, val distanceMeters: Double) : ReserveAlternative
 
     data object AnotherParkingLot : ReserveAlternative
 }
@@ -125,31 +136,54 @@ class ReserveViewModel @Inject constructor(
     private val action = MutableStateFlow(ActionState())
     private val picked = MutableStateFlow<PickedSpot?>(null)
 
-    val state: StateFlow<ReserveState> = combine(
+    private val lotAndOthers = combine(
         parkingLotId.filterNotNull().flatMapLatest { parkingLots.parkingLot(it) },
+        parkingLots.parkingLots().map { (it as? DataResult.Success)?.value.orEmpty() }.catch { emit(emptyList()) },
+    ) { lot, all -> lot to all }
+
+    val state: StateFlow<ReserveState> = combine(
+        lotAndOthers,
         users.category.catch { emit(Category.STANDARD) },
         form,
         action,
         picked,
-    ) { lot, category, form, action, picked ->
+    ) { (lotResult, allLots), category, form, action, picked ->
+        val currentLot = (lotResult as? DataResult.Success)?.value
+        val activeSpotType = picked?.type ?: form.spotType
+        val nearest = currentLot?.let { lot ->
+            val candidates = allLots.filter { it.id != lot.id }
+            val byType = candidates.filter { it.freeSpotsOf(activeSpotType) > 0 }
+            val pool = byType.ifEmpty { candidates.filter { it.freeSpots > 0 } }
+            pool.map { NearbyParkingLot(it, distanceMeters(lot.location, it.location)) }
+                .minByOrNull { it.distanceMeters }
+        }
         ReserveState(
             loading = false,
-            parkingLot = (lot as? DataResult.Success)?.value,
+            parkingLot = currentLot,
             category = category,
             form = form,
             working = action.working,
             rejection = action.rejection,
-            failure = (lot as? DataResult.Failure)?.reason ?: action.failure,
+            failure = (lotResult as? DataResult.Failure)?.reason ?: action.failure,
             confirmation = action.confirmation,
             waitlist = action.waitlist,
             picked = picked,
+            nearbyAlternative = nearest,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReserveState(form = defaultForm()))
 
     /** [spot] es el lugar elegido en el plano, si vino de ahí. */
     fun load(parkingLotId: String, spot: PickedSpot? = null) {
+        if (this.parkingLotId.value == parkingLotId && picked.value == spot) return
         this.parkingLotId.value = parkingLotId
         picked.value = spot
+    }
+
+    /** Cambia al estacionamiento sugerido manteniendo la fecha, hora y duracion elegidas. */
+    fun selectParkingLot(parkingLotId: String) {
+        this.parkingLotId.value = parkingLotId
+        picked.value = null
+        dismissError()
     }
 
     /** Dejar de pedir ese lugar puntual y volver a elegir por tipo. */
