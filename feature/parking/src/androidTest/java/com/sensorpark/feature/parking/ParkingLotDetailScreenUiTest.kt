@@ -41,12 +41,14 @@ class ParkingLotDetailScreenUiTest {
         userCategory: Category = Category.STANDARD,
         onReserve: (String) -> Unit = {},
         onReserveSpot: (String, Spot) -> Unit = { _, _ -> },
+        onOpenPlan: (String) -> Unit = {},
     ) = setContent {
         SensorParkTheme(dynamicColor = false) {
             ParkingLotDetailScreen(
                 parkingLotId = lot.id,
                 onReserve = onReserve,
                 onReserveSpot = onReserveSpot,
+                onOpenPlan = onOpenPlan,
                 vm = ParkingLotDetailViewModel(
                     FakeParkingLotRepository(listOf(lot)),
                     FakeFavoritesRepository(),
@@ -150,5 +152,40 @@ class ParkingLotDetailScreenUiTest {
         compose.onNodeWithText("Plano").assertExists()
         compose.onNodeWithText("Grilla").performClick()
         compose.onNodeWithContentDescription("Lugar 01, libre").assertExists()
+    }
+
+    @Test
+    fun elPlanoEnPantallaCompletaPermiteSeleccionarYReservarUnLugarLibre() {
+        var picked: Spot? = null
+        val spots = FakeSpotAvailabilityRepository(
+            availability = plan(
+                Samples.spot("01").copy(planPosition = SpotPlanPosition("main", 0.3f, 0.4f)),
+                Samples.spot("02", status = SpotStatus.OCCUPIED).copy(planPosition = SpotPlanPosition("main", 0.6f, 0.4f)),
+            ),
+            levels = listOf(ParkingLevel("main", "Plano", 1, "img", 320, 200)),
+        )
+        compose.setContent {
+            SensorParkTheme(dynamicColor = false) {
+                ParkingLotPlanScreen(
+                    parkingLotId = Samples.UTN_MEDRANO.id,
+                    onBack = {},
+                    onReserveSpot = { _, spot -> picked = spot },
+                    vm = ParkingLotDetailViewModel(
+                        FakeParkingLotRepository(listOf(Samples.UTN_MEDRANO)),
+                        FakeFavoritesRepository(),
+                        FakeUserRepository(Category.STANDARD),
+                    ),
+                    spotsVm = SpotAvailabilityViewModel(spots),
+                )
+            }
+        }
+
+        compose.onNodeWithText("Ningún lugar seleccionado").assertExists()
+        compose.onNodeWithText("Seleccioná un lugar libre").assertIsNotEnabled()
+
+        compose.onNodeWithContentDescription("Lugar 01, libre").performClick()
+        compose.onNodeWithText("Reservar lugar 01").assertIsEnabled().performClick()
+
+        assertEquals("spot-01", picked?.id)
     }
 }

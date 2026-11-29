@@ -60,6 +60,7 @@ import com.sensorpark.feature.admin.ParkingLotPanelScreen
 import com.sensorpark.feature.checkin.CheckInScreen
 import com.sensorpark.feature.map.MapScreen
 import com.sensorpark.feature.parking.ParkingLotDetailScreen
+import com.sensorpark.feature.parking.ParkingLotPlanScreen
 import com.sensorpark.feature.reservations.MyReservationsScreen
 import com.sensorpark.feature.reservations.PickedSpot
 import com.sensorpark.feature.reservations.ReserveScreen
@@ -140,7 +141,8 @@ private fun MainNavigation(
     // Avisos, recordatorios, geocercas y permisos: no dibuja nada, cuelga de la pantalla principal.
     if (role == Role.DRIVER) AlertsHost(snackbarHostState)
 
-    val hideBottomBar = destination?.route == Route.EditParkingLotPlan.pattern
+    val hideBottomBar = destination?.route == Route.EditParkingLotPlan.pattern ||
+        destination?.route == Route.ParkingLotPlan.pattern
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -241,6 +243,14 @@ private fun NavGraphBuilder.searchTab(nav: NavHostController) {
             ParkingLotDetailScreen(
                 parkingLotId = entry.arguments?.getString(Route.ARG_PARKING_LOT_ID).orEmpty(),
                 onReserve = { nav.navigate(Route.Reserve.create(it)) },
+                onReserveSpot = { parkingLotId, spot -> nav.navigate(Route.Reserve.create(parkingLotId, spot)) },
+                onOpenPlan = { nav.navigate(Route.ParkingLotPlan.create(it)) },
+            )
+        }
+        composable(Route.ParkingLotPlan.pattern) { entry ->
+            ParkingLotPlanScreen(
+                parkingLotId = entry.arguments?.getString(Route.ARG_PARKING_LOT_ID).orEmpty(),
+                onBack = { nav.popBackStack() },
                 onReserveSpot = { parkingLotId, spot -> nav.navigate(Route.Reserve.create(parkingLotId, spot)) },
             )
         }

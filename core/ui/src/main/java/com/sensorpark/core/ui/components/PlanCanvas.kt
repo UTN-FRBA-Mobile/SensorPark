@@ -183,6 +183,7 @@ fun ParkingLevelPlanBox(
     modifier: Modifier = Modifier,
     selectedSpotId: String? = null,
     editable: Boolean = false,
+    interactive: Boolean = true,
     fillContainer: Boolean = false,
     showZoomControls: Boolean = false,
     isSpotEligible: (Spot) -> Boolean = { true },
@@ -220,45 +221,51 @@ fun ParkingLevelPlanBox(
             .clip(PlanBoxShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow, PlanBoxShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PlanBoxShape)
-            .pointerInput(level.id) {
-                awaitEachGesture {
-                    var panStarted = false
-                    var totalPan = Offset.Zero
-                    val touchSlop = viewConfiguration.touchSlop
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        val pressedCount = event.changes.count { it.pressed }
-                        if (pressedCount >= 2) {
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            if (zoomChange != 1f || panChange != Offset.Zero) {
-                                val newScale = (scale * zoomChange).coerceIn(1f, MaxZoom)
-                                scale = newScale
-                                pan = clampPan(pan + panChange, newScale, boxSize)
-                                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            }
-                        } else if (pressedCount == 1 && scale > 1.01f && !isPinTouchActive) {
-                            val canceled = event.changes.any { it.isConsumed }
-                            if (!canceled) {
-                                val panChange = event.calculatePan()
-                                if (!panStarted) {
-                                    totalPan += panChange
-                                    if (totalPan.getDistance() > touchSlop) {
-                                        panStarted = true
+            .then(
+                if (interactive) {
+                    Modifier.pointerInput(level.id) {
+                        awaitEachGesture {
+                            var panStarted = false
+                            var totalPan = Offset.Zero
+                            val touchSlop = viewConfiguration.touchSlop
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                if (pressedCount >= 2) {
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    if (zoomChange != 1f || panChange != Offset.Zero) {
+                                        val newScale = (scale * zoomChange).coerceIn(1f, MaxZoom)
+                                        scale = newScale
+                                        pan = clampPan(pan + panChange, newScale, boxSize)
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } else if (pressedCount == 1 && scale > 1.01f && !isPinTouchActive) {
+                                    val canceled = event.changes.any { it.isConsumed }
+                                    if (!canceled) {
+                                        val panChange = event.calculatePan()
+                                        if (!panStarted) {
+                                            totalPan += panChange
+                                            if (totalPan.getDistance() > touchSlop) {
+                                                panStarted = true
+                                            }
+                                        }
+                                        if (panStarted && panChange != Offset.Zero) {
+                                            pan = clampPan(pan + panChange, scale, boxSize)
+                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        }
                                     }
                                 }
-                                if (panStarted && panChange != Offset.Zero) {
-                                    pan = clampPan(pan + panChange, scale, boxSize)
-                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                }
-                            }
+                            } while (event.changes.any { it.pressed })
                         }
-                    } while (event.changes.any { it.pressed })
-                }
-            },
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
-        if (currentOnTapOutsideImage != null) {
+        if (interactive && currentOnTapOutsideImage != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -285,7 +292,7 @@ fun ParkingLevelPlanBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (editable && currentOnTapImage != null) {
+                        if (interactive && editable && currentOnTapImage != null) {
                             Modifier.pointerInput(level.id) {
                                 detectTapGestures { tapOffset ->
                                     if (size.width > 0 && size.height > 0) {
@@ -293,6 +300,12 @@ fun ParkingLevelPlanBox(
                                         val normY = (tapOffset.y / size.height).coerceIn(0.04f, 0.96f)
                                         currentOnTapImage?.invoke(normX, normY)
                                     }
+                                }
+                            }
+                        } else if (interactive && !editable && currentOnTapOutsideImage != null) {
+                            Modifier.pointerInput(level.id) {
+                                detectTapGestures {
+                                    currentOnTapOutsideImage?.invoke()
                                 }
                             }
                         } else {
@@ -338,6 +351,7 @@ fun ParkingLevelPlanBox(
                             currentScale = scale,
                             selected = spot.id == selectedSpotId,
                             editable = editable,
+                            interactive = interactive,
                             eligible = editable || isSpotEligible(spot),
                             onPinTouchActiveChange = { active -> isPinTouchActive = active },
                             onClick = { currentOnSpotClick(spot) },
@@ -470,6 +484,7 @@ private fun SpotPlanCirclePin(
     currentScale: Float,
     selected: Boolean,
     editable: Boolean,
+    interactive: Boolean,
     eligible: Boolean,
     onPinTouchActiveChange: (Boolean) -> Unit,
     onClick: () -> Unit,
@@ -512,7 +527,9 @@ private fun SpotPlanCirclePin(
                 IntOffset(px, py)
             }
             .then(
-                if (editable && boxSize.width > 0 && boxSize.height > 0) {
+                if (!interactive) {
+                    Modifier
+                } else if (editable && boxSize.width > 0 && boxSize.height > 0) {
                     Modifier.pointerInput(spot.id, boxSize) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = true)
@@ -561,7 +578,7 @@ private fun SpotPlanCirclePin(
                     }
                 } else {
                     Modifier.clickable(
-                        enabled = spot.status == SpotStatus.FREE,
+                        enabled = spot.status == SpotStatus.FREE || selected,
                         role = Role.Button,
                         onClick = onClick,
                     )

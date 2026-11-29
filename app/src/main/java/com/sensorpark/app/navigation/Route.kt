@@ -16,6 +16,10 @@ sealed class Route(val pattern: String) {
         fun create(parkingLotId: String) = "parking-lot/$parkingLotId"
     }
 
+    data object ParkingLotPlan : Route("parking-lot/{$ARG_PARKING_LOT_ID}/plan") {
+        fun create(parkingLotId: String) = "parking-lot/$parkingLotId/plan"
+    }
+
     /** Con un lugar del plano (T12) la ruta suma su id, su código y su tipo. */
     data object Reserve :
         Route("reserve/{$ARG_PARKING_LOT_ID}?$ARG_SPOT_ID={$ARG_SPOT_ID}&$ARG_SPOT_CODE={$ARG_SPOT_CODE}&$ARG_SPOT_TYPE={$ARG_SPOT_TYPE}") {
