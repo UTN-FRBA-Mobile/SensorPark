@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -327,9 +328,17 @@ private fun SpotPlanCirclePin(
         }
     }
 
-    var dragX by remember(xFraction) { mutableFloatStateOf(xFraction) }
-    var dragY by remember(yFraction) { mutableFloatStateOf(yFraction) }
+    var dragX by remember(spot.id) { mutableFloatStateOf(xFraction) }
+    var dragY by remember(spot.id) { mutableFloatStateOf(yFraction) }
+    var isDragging by remember(spot.id) { mutableStateOf(false) }
     val currentOnDrag by rememberUpdatedState(onDrag)
+
+    LaunchedEffect(xFraction, yFraction, isDragging) {
+        if (!isDragging) {
+            dragX = xFraction
+            dragY = yFraction
+        }
+    }
 
     SpotPlanPinMarker(
         spot = spot,
@@ -349,7 +358,11 @@ private fun SpotPlanCirclePin(
             .then(
                 if (editable && boxSize.width > 0 && boxSize.height > 0) {
                     Modifier.pointerInput(spot.id, boxSize) {
-                        detectDragGestures { change, dragAmount ->
+                        detectDragGestures(
+                            onDragStart = { isDragging = true },
+                            onDragEnd = { isDragging = false },
+                            onDragCancel = { isDragging = false },
+                        ) { change, dragAmount ->
                             change.consume()
                             dragX = (dragX + dragAmount.x / boxSize.width).coerceIn(0.04f, 0.96f)
                             dragY = (dragY + dragAmount.y / boxSize.height).coerceIn(0.04f, 0.96f)
