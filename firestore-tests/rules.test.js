@@ -285,9 +285,11 @@ describe("lista de espera", () => {
 describe("configuración del simulador", () => {
   const config = { scenario: "NORMAL", intervalSeconds: 10, paused: true };
 
-  test("un ADMIN la escribe y la lee", async () => {
-    await assertSucceeds(setDoc(doc(admin(), "config/simulator"), config));
-    await assertSucceeds(getDoc(doc(admin(), "config/simulator")));
+  test("un ADMIN o encargado la escribe y la lee", async () => {
+    for (const db of [admin(), parkingAdmin("encargado")]) {
+      await assertSucceeds(setDoc(doc(db, "config/simulator"), config));
+      await assertSucceeds(getDoc(doc(db, "config/simulator")));
+    }
   });
 
   test("un ADMIN la modifica", async () => {
@@ -295,9 +297,9 @@ describe("configuración del simulador", () => {
     await assertSucceeds(updateDoc(doc(admin(), "config/simulator"), { paused: false }));
   });
 
-  test("ni el conductor ni el encargado la leen ni la escriben", async () => {
+  test("el conductor no la lee ni la escribe", async () => {
     await testEnv.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "config/simulator"), config));
-    for (const db of [driver("ana"), parkingAdmin("encargado")]) {
+    for (const db of [driver("ana")]) {
       await assertFails(getDoc(doc(db, "config/simulator")));
       await assertFails(updateDoc(doc(db, "config/simulator"), { paused: false }));
       await assertFails(setDoc(doc(db, "config/simulator"), config));

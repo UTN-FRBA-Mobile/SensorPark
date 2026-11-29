@@ -80,9 +80,11 @@ exports.assignRole = onCall(async (request) => {
   return { uid, role };
 });
 
-// Un ADMIN carga (o restablece) los datos semilla en la base. Ver seed.js.
+// Un administrador carga (o restablece) los datos semilla en la base. Ver seed.js.
 exports.loadSeed = onCall(async (request) => {
-  requireAdmin(request);
+  if (!request.auth || !["ADMIN", "PARKING_ADMIN"].includes(request.auth.token.role)) {
+    throw new HttpsError("permission-denied", "Sólo un administrador puede hacer esto.");
+  }
   const result = await seed(db);
   logger.info("Semilla cargada", result);
   return result;
