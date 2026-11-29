@@ -377,6 +377,7 @@ private fun PlanSummaryScreen(
                 level = plan,
                 spots = partition.onCurrentLevel,
                 editable = false,
+                interactive = false,
             )
         }
 
@@ -687,7 +688,9 @@ private fun SpotSelectorBottomTray(
     Surface(
         tonalElevation = 3.dp,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) { detectTapGestures { } },
     ) {
         Column(
             modifier = Modifier

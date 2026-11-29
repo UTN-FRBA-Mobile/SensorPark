@@ -3,6 +3,7 @@ package com.sensorpark.feature.parking
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -89,6 +93,7 @@ fun ParkingLotDetailScreen(
     parkingLotId: String,
     onReserve: (parkingLotId: String) -> Unit,
     onReserveSpot: (parkingLotId: String, spot: Spot) -> Unit,
+    onOpenPlan: (parkingLotId: String) -> Unit = {},
     vm: ParkingLotDetailViewModel = hiltViewModel(),
     spotsVm: SpotAvailabilityViewModel = hiltViewModel(),
 ) {
@@ -117,6 +122,7 @@ fun ParkingLotDetailScreen(
                 onRetrySpots = spotsVm::retry,
                 onReserve = { onReserve(parkingLotId) },
                 onReserveSpot = { onReserveSpot(parkingLotId, it) },
+                onOpenPlan = { onOpenPlan(parkingLotId) },
             )
         }
     }
@@ -138,6 +144,7 @@ private fun Detail(
     onRetrySpots: () -> Unit,
     onReserve: () -> Unit,
     onReserveSpot: (Spot) -> Unit,
+    onOpenPlan: () -> Unit,
 ) {
     val context = LocalContext.current
     val directionsUnavailable = stringResource(CoreR.string.directions_unavailable)
@@ -202,7 +209,7 @@ private fun Detail(
                 }
             }
 
-            PlanHeader()
+            PlanHeader(isPlanPreview = currentPlan != null && viewMode == PlanViewMode.PLAN)
 
             if (levels.isNotEmpty()) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -283,19 +290,53 @@ private fun Detail(
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ParkingLevelPlanBox(
-                            level = currentPlan,
-                            spots = spotsOnPlan,
-                            showZoomControls = true,
-                            isSpotEligible = { it.canBeReservedBy(userCategory) },
-                            onSpotClick = handleSpotSelection,
-                        )
+                        Box(
+                            modifier = if (spotsOnPlan.isNotEmpty()) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(onClick = onOpenPlan)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                        ) {
+                            ParkingLevelPlanBox(
+                                level = currentPlan,
+                                spots = spotsOnPlan,
+                                interactive = false,
+                                isSpotEligible = { it.canBeReservedBy(userCategory) },
+                            )
+                        }
                         if (spotsOnPlan.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.plan_level_empty),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        } else {
+                            OutlinedButton(
+                                onClick = onOpenPlan,
+                                shape = CircleShape,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInFull,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.plan_open_fullscreen),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -351,22 +392,33 @@ private fun Detail(
     }
 
     ineligibleSpot?.let { blockedSpot ->
-        val bodyRes = when (blockedSpot.priorityCategory) {
-            Category.PREGNANT -> R.string.plan_ineligible_pregnant_body
-            Category.REDUCED_MOBILITY -> R.string.plan_ineligible_mobility_body
-            else -> R.string.plan_ineligible_priority_body
-        }
-        AlertDialog(
-            onDismissRequest = { ineligibleSpot = null },
-            title = { Text(stringResource(R.string.plan_ineligible_title)) },
-            text = { Text(stringResource(bodyRes, blockedSpot.code)) },
-            confirmButton = {
-                TextButton(onClick = { ineligibleSpot = null }) {
-                    Text(stringResource(CoreR.string.action_accept))
-                }
-            },
+        IneligibleSpotDialog(
+            blockedSpot = blockedSpot,
+            onDismiss = { ineligibleSpot = null },
         )
     }
+}
+
+@Composable
+internal fun IneligibleSpotDialog(
+    blockedSpot: Spot,
+    onDismiss: () -> Unit,
+) {
+    val bodyRes = when (blockedSpot.priorityCategory) {
+        Category.PREGNANT -> R.string.plan_ineligible_pregnant_body
+        Category.REDUCED_MOBILITY -> R.string.plan_ineligible_mobility_body
+        else -> R.string.plan_ineligible_priority_body
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan_ineligible_title)) },
+        text = { Text(stringResource(bodyRes, blockedSpot.code)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(CoreR.string.action_accept))
+            }
+        },
+    )
 }
 
 @Composable
@@ -443,7 +495,7 @@ private fun SpotTypeRow(label: String, free: Int, capacity: Int) {
 }
 
 @Composable
-private fun PlanHeader() {
+private fun PlanHeader(isPlanPreview: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = stringResource(R.string.plan_title),
@@ -451,7 +503,7 @@ private fun PlanHeader() {
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(R.string.plan_hint),
+            text = stringResource(if (isPlanPreview) R.string.plan_preview_hint else R.string.plan_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -461,7 +513,7 @@ private fun PlanHeader() {
 
 /** "En vivo" con datos del servidor, o "Sin conexión" con la hora de los últimos datos recibidos. */
 @Composable
-private fun ConnectionStatus(state: SpotAvailabilityState) {
+internal fun ConnectionStatus(state: SpotAvailabilityState, modifier: Modifier = Modifier.padding(top = 4.dp)) {
     val colors = SensorParkTheme.colors
     val (text, status) = when (state) {
         is SpotAvailabilityState.Live -> stringResource(R.string.spots_live) to colors.positive
@@ -480,7 +532,7 @@ private fun ConnectionStatus(state: SpotAvailabilityState) {
         color = status.container,
         contentColor = status.content,
         border = BorderStroke(1.dp, status.content.copy(alpha = 0.3f)),
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -498,7 +550,7 @@ private val pesoFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag(
     maximumFractionDigits = 0
 }
 
-private fun formatTime(instant: Instant): String = timeFormat.format(instant)
+internal fun formatTime(instant: Instant): String = timeFormat.format(instant)
 
 @Composable
 private fun Info(lot: ParkingLot) {
