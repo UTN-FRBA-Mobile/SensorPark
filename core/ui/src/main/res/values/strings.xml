@@ -67,5 +67,7 @@
     <string name="favorite_add">Guardar %1$s en favoritos</string>
     <string name="favorite_remove">Sacar %1$s en favoritos</string>
     <string name="plan_spot_content_description">Lugar %1$s, %2$s</string>
+    <string name="plan_zoom_in">Acercar plano</string>
+    <string name="plan_zoom_out">Alejar plano</string>
     <string name="plan_reset_zoom">1x</string>
 </resources>

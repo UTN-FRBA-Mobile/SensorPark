@@ -78,6 +78,7 @@
 
     <!-- Plano del estacionamiento. -->
     <string name="admin_plan_title">Plano del estacionamiento</string>
+    <string name="admin_plan_edit">Editar plano</string>
     <string name="admin_plan_delete">Borrar plano</string>
     <string name="admin_plan_empty">Todavía no cargaste el plano de este estacionamiento. Subí una imagen del plano para ubicar los lugares.</string>
     <string name="admin_plan_no_spots">Todavía no hay lugares dados de alta en este estacionamiento. Creá los lugares en la pestaña Lugares para poder ubicarlos en el plano.</string>
@@ -86,12 +87,23 @@
     <string name="admin_plan_image_error">No pudimos leer esa imagen. Probá con otra foto.</string>
     <string name="admin_plan_delete_title">¿Borrar el plano?</string>
     <string name="admin_plan_delete_body">Se borrará la imagen del plano y todos los lugares que estaban marcados volverán a quedar pendientes de ubicar.</string>
-    <string name="admin_plan_selected_hint">Lugar %1$s seleccionado · Tocá sobre la imagen para ubicarlo.</string>
-    <string name="admin_plan_unselected_hint">Elegí un lugar de abajo y tocá sobre el plano para ubicarlo, o arrastrá un círculo para moverlo.</string>
+    <string name="admin_plan_discard_title">¿Salir sin guardar?</string>
+    <string name="admin_plan_discard_body">Tenés cambios sin guardar en la ubicación de los lugares del plano.</string>
+    <string name="admin_plan_discard_confirm">Descartar</string>
+    <string name="admin_plan_discard_keep">Seguir editando</string>
+    <string name="admin_plan_save_unplaced_title">Quedan lugares sin ubicar</string>
+    <string name="admin_plan_save_unplaced_body">Todavía quedan lugares pendientes de ubicar en el plano. ¿Querés guardar igual?</string>
+    <string name="admin_plan_save_unplaced_confirm">Guardar igual</string>
+    <string name="admin_plan_selected_unplaced_hint">Tocá sobre la imagen para ubicarlo.</string>
+    <string name="admin_plan_selected_placed_hint">Arrastralo o tocá otro punto del plano para moverlo.</string>
+    <string name="admin_plan_unselected_title">Ningún lugar seleccionado</string>
+    <string name="admin_plan_unselected_hint">Elegí un lugar de la lista para ubicar</string>
     <string name="admin_plan_remove_spot">Quitar del plano</string>
     <string name="admin_plan_unplaced_title">Pendientes de ubicar (%1$d)</string>
+    <string name="admin_plan_unplaced_short">Pendientes (%1$d)</string>
     <string name="admin_plan_unplaced_all_done">Todos los lugares están ubicados en el plano.</string>
     <string name="admin_plan_placed_title">Ubicados en el plano (%1$d)</string>
+    <string name="admin_plan_placed_short">Ubicados (%1$d)</string>
     <string name="admin_plan_placed_empty">Todavía no marcaste ningún lugar en el plano.</string>
     <string name="admin_plan_save_positions">Guardar plano</string>
     <string name="admin_plan_positions_saved">Posiciones del plano guardadas.</string>

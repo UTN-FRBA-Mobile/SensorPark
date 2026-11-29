@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,15 +37,10 @@ import com.sensorpark.core.ui.theme.StatusColor
 import com.sensorpark.domain.model.SpotStatus
 import com.sensorpark.domain.model.SpotType
 
-/** Colores específicos por categoría para lugares libres (grilla, plano y leyenda). */
-val PriorityFreeSpotColor = StatusColor(container = Color(0xFFE3F2FD), content = Color(0xFF0D47A1))
-val ElectricFreeSpotColor = StatusColor(container = Color(0xFFFFF8E1), content = Color(0xFFFF6F00))
-val MotorcycleFreeSpotColor = StatusColor(container = Color(0xFFF3E5F5), content = Color(0xFF4A148C))
-val IneligiblePrioritySpotColor = StatusColor(container = Color(0xFFECEFF1), content = Color(0xFF607D8B))
-
 /**
- * Devuelve el par (fondo, borde/texto) para dibujar un lugar tanto en la matriz como en el plano.
- * Cuando está libre, usa el color de su categoría ([type]), o [IneligiblePrioritySpotColor] si es
+ * Devuelve el par (fondo, borde/texto) para dibujar un lugar tanto en la matriz como en el plano,
+ * adaptado al tema claro u oscuro de [colors].
+ * Cuando está libre, usa el color de su categoría ([type]), o `colors.ineligible` si es
  * preferencial y el conductor no cumple esa prioridad ([eligible] = `false`).
  */
 fun spotVisualColor(
@@ -56,12 +50,12 @@ fun spotVisualColor(
     eligible: Boolean = true,
 ): StatusColor = when {
     status != SpotStatus.FREE -> status.color(colors)
-    !eligible && type == SpotType.PRIORITY -> IneligiblePrioritySpotColor
+    !eligible && type == SpotType.PRIORITY -> colors.ineligible
     else -> when (type) {
         SpotType.STANDARD -> colors.positive
-        SpotType.PRIORITY -> PriorityFreeSpotColor
-        SpotType.EV_CHARGING -> ElectricFreeSpotColor
-        SpotType.MOTORCYCLE -> MotorcycleFreeSpotColor
+        SpotType.PRIORITY -> colors.priority
+        SpotType.EV_CHARGING -> colors.electric
+        SpotType.MOTORCYCLE -> colors.motorcycle
     }
 }
 

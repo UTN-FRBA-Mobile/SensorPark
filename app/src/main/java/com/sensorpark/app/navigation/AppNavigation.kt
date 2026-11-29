@@ -54,6 +54,7 @@ import com.sensorpark.domain.model.SessionState
 import com.sensorpark.domain.model.SpotType
 import com.sensorpark.domain.navigation.DeepLinks
 import com.sensorpark.feature.admin.CreateParkingLotScreen
+import com.sensorpark.feature.admin.EditParkingLotPlanScreen
 import com.sensorpark.feature.admin.ManagedParkingLotsScreen
 import com.sensorpark.feature.admin.ParkingLotPanelScreen
 import com.sensorpark.feature.checkin.CheckInScreen
@@ -139,45 +140,49 @@ private fun MainNavigation(
     // Avisos, recordatorios, geocercas y permisos: no dibuja nada, cuelga de la pantalla principal.
     if (role == Role.DRIVER) AlertsHost(snackbarHostState)
 
+    val hideBottomBar = destination?.route == Route.EditParkingLotPlan.pattern
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            val borderColor = MaterialTheme.colorScheme.outlineVariant
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                modifier = Modifier.drawBehind {
-                    val strokeWidth = 1.dp.toPx()
-                    drawLine(
-                        color = borderColor,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = strokeWidth,
-                    )
-                },
-            ) {
-                tabs.forEach { tab ->
-                    val selected = destination?.hierarchy?.any { it.route == tab.graph } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        // Volver a tocar la pestaña en la que se está lleva a su inicio, como en
-                        // cualquier app: si no, desde el check-in no había forma de llegar a la lista.
-                        onClick = { if (selected) nav.goToTabStart(tab) else nav.navigateToTab(tab) },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = {
-                            Text(
-                                text = stringResource(tab.label),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        ),
-                    )
+            if (!hideBottomBar) {
+                val borderColor = MaterialTheme.colorScheme.outlineVariant
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.drawBehind {
+                        val strokeWidth = 1.dp.toPx()
+                        drawLine(
+                            color = borderColor,
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, 0f),
+                            strokeWidth = strokeWidth,
+                        )
+                    },
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = destination?.hierarchy?.any { it.route == tab.graph } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            // Volver a tocar la pestaña en la que se está lleva a su inicio, como en
+                            // cualquier app: si no, desde el check-in no había forma de llegar a la lista.
+                            onClick = { if (selected) nav.goToTabStart(tab) else nav.navigateToTab(tab) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = {
+                                Text(
+                                    text = stringResource(tab.label),
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -312,7 +317,28 @@ private fun NavGraphBuilder.parkingLotsTab(nav: NavHostController, uid: String, 
             )
         }
         composable(Route.ParkingLotPanel.pattern) { entry ->
-            ParkingLotPanelScreen(parkingLotId = entry.arguments?.getString(Route.ARG_PARKING_LOT_ID).orEmpty())
+            val lotId = entry.arguments?.getString(Route.ARG_PARKING_LOT_ID).orEmpty()
+            ParkingLotPanelScreen(
+                parkingLotId = lotId,
+                onEditPlan = { spotId ->
+                    nav.navigate(Route.EditParkingLotPlan.create(lotId, spotId))
+                },
+            )
+        }
+        composable(
+            route = Route.EditParkingLotPlan.pattern,
+            arguments = listOf(
+                navArgument(Route.ARG_SPOT_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                },
+            ),
+        ) { entry ->
+            EditParkingLotPlanScreen(
+                parkingLotId = entry.arguments?.getString(Route.ARG_PARKING_LOT_ID).orEmpty(),
+                initialSelectedSpotId = entry.arguments?.getString(Route.ARG_SPOT_ID),
+                onBack = { nav.popBackStack() },
+            )
         }
         composable(Route.CreateParkingLot.pattern) {
             CreateParkingLotScreen(
