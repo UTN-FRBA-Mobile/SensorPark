@@ -2,6 +2,7 @@ package com.sensorpark.feature.reservations
 
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -159,6 +160,29 @@ class ReservationScreensUiTest {
         compose.settle()
 
         compose.onNodeWithText("Todavía no tenés reservas", substring = true).assertExists()
+    }
+
+    @Test
+    fun pasadaLaToleranciaDeshabilitaCheckInYCancelacion() {
+        reservations.emit(listOf(Samples.reservation()))
+        val lateVm = MyReservationsViewModel(
+            reservations = reservations,
+            parkingLots = parkingLots,
+            cancelReservation = CancelReservationUseCase(reservations),
+            stayHistory = FakeStayHistoryRepository(),
+            clock = Clock.fixed(Samples.NOW.plus(Duration.ofMinutes(30)), ZoneOffset.UTC),
+        )
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            SensorParkTheme(dynamicColor = false) {
+                MyReservationsScreen(reservationId = null, onCheckIn = {}, onOpenOffer = {}, vm = lateVm)
+            }
+        }
+        compose.settle()
+
+        compose.onNodeWithText("Se pasó la tolerancia: la reserva venció").assertExists()
+        compose.onNodeWithText("Hacer check-in").assertIsNotEnabled()
+        compose.onNodeWithText("Cancelar reserva").assertIsNotEnabled()
     }
 
     private fun myReservationsViewModel() = MyReservationsViewModel(
