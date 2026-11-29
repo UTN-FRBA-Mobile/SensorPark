@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
@@ -201,6 +202,7 @@ fun ParkingLevelPlanBox(
     var pan by remember(level.id) { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     var isPinTouchActive by remember(level.id) { mutableStateOf(false) }
+    var isMultiTouchGesture by remember(level.id) { mutableStateOf(false) }
 
     val currentOnTapImage by rememberUpdatedState(onTapImage)
     val currentOnTapOutsideImage by rememberUpdatedState(onTapOutsideImage)
@@ -228,36 +230,56 @@ fun ParkingLevelPlanBox(
                             var panStarted = false
                             var totalPan = Offset.Zero
                             val touchSlop = viewConfiguration.touchSlop
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                val pressedCount = event.changes.count { it.pressed }
-                                if (pressedCount >= 2) {
-                                    val zoomChange = event.calculateZoom()
-                                    val panChange = event.calculatePan()
-                                    if (zoomChange != 1f || panChange != Offset.Zero) {
-                                        val newScale = (scale * zoomChange).coerceIn(1f, MaxZoom)
-                                        scale = newScale
-                                        pan = clampPan(pan + panChange, newScale, boxSize)
-                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                    }
-                                } else if (pressedCount == 1 && scale > 1.01f && !isPinTouchActive) {
-                                    val canceled = event.changes.any { it.isConsumed }
-                                    if (!canceled) {
-                                        val panChange = event.calculatePan()
-                                        if (!panStarted) {
-                                            totalPan += panChange
-                                            if (totalPan.getDistance() > touchSlop) {
-                                                panStarted = true
-                                            }
+                            try {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (currentEvent.changes.count { it.pressed } >= 2) {
+                                    isMultiTouchGesture = true
+                                    isPinTouchActive = false
+                                    currentEvent.changes.forEach { it.consume() }
+                                }
+                                var mainEvent = awaitPointerEvent(PointerEventPass.Main)
+                                while (mainEvent.changes.any { it.pressed }) {
+                                    // Leemos primero en Initial (antes que los hijos) para detectar
+                                    // pellizco / Ctrl+Click aunque el segundo puntero caiga fuera del pin.
+                                    val initialEvent = awaitPointerEvent(PointerEventPass.Initial)
+                                    val initialPressed = initialEvent.changes.count { it.pressed }
+                                    if (initialPressed >= 2) {
+                                        isMultiTouchGesture = true
+                                        isPinTouchActive = false
+                                        val zoomChange = initialEvent.calculateZoom()
+                                        val panChange = initialEvent.calculatePan()
+                                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                                            val newScale = (scale * zoomChange).coerceIn(1f, MaxZoom)
+                                            scale = newScale
+                                            pan = clampPan(pan + panChange, newScale, boxSize)
                                         }
-                                        if (panStarted && panChange != Offset.Zero) {
-                                            pan = clampPan(pan + panChange, scale, boxSize)
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                    if (isMultiTouchGesture) {
+                                        initialEvent.changes.forEach { it.consume() }
+                                    }
+
+                                    mainEvent = awaitPointerEvent(PointerEventPass.Main)
+                                    val mainPressed = mainEvent.changes.count { it.pressed }
+                                    if (!isMultiTouchGesture && mainPressed == 1 && scale > 1.01f && !isPinTouchActive) {
+                                        val canceled = mainEvent.changes.any { it.isConsumed }
+                                        if (!canceled) {
+                                            val panChange = mainEvent.calculatePan()
+                                            if (!panStarted) {
+                                                totalPan += panChange
+                                                if (totalPan.getDistance() > touchSlop) {
+                                                    panStarted = true
+                                                }
+                                            }
+                                            if (panStarted && panChange != Offset.Zero) {
+                                                pan = clampPan(pan + panChange, scale, boxSize)
+                                                mainEvent.changes.forEach { if (it.positionChanged()) it.consume() }
+                                            }
                                         }
                                     }
                                 }
-                            } while (event.changes.any { it.pressed })
+                            } finally {
+                                isMultiTouchGesture = false
+                            }
                         }
                     }
                 } else {
@@ -353,6 +375,7 @@ fun ParkingLevelPlanBox(
                             editable = editable,
                             interactive = interactive,
                             eligible = editable || isSpotEligible(spot),
+                            isMultiTouchActive = { isMultiTouchGesture },
                             onPinTouchActiveChange = { active -> isPinTouchActive = active },
                             onClick = { currentOnSpotClick(spot) },
                             onDrag = { newX, newY -> currentOnMoveSpot?.invoke(spot, newX, newY) },
@@ -486,6 +509,7 @@ private fun SpotPlanCirclePin(
     editable: Boolean,
     interactive: Boolean,
     eligible: Boolean,
+    isMultiTouchActive: () -> Boolean,
     onPinTouchActiveChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onDrag: (Float, Float) -> Unit,
@@ -505,6 +529,7 @@ private fun SpotPlanCirclePin(
     var isDragging by remember(spot.id) { mutableStateOf(false) }
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentIsMultiTouchActive by rememberUpdatedState(isMultiTouchActive)
     val currentOnPinTouchActiveChange by rememberUpdatedState(onPinTouchActiveChange)
     val scaleState by rememberUpdatedState(currentScale)
 
@@ -533,21 +558,31 @@ private fun SpotPlanCirclePin(
                     Modifier.pointerInput(spot.id, boxSize) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = true)
+                            if (currentIsMultiTouchActive()) {
+                                return@awaitEachGesture
+                            }
                             down.consume()
                             currentOnPinTouchActiveChange(true)
+                            val startX = dragX
+                            val startY = dragY
                             var dragging = false
                             var totalMove = Offset.Zero
                             val slop = viewConfiguration.touchSlop / scaleState.coerceAtLeast(1f)
                             try {
                                 do {
                                     val event = awaitPointerEvent()
-                                    val pressedCount = event.changes.count { it.pressed }
-                                    if (pressedCount >= 2) {
+                                    if (currentIsMultiTouchActive() || event.changes.count { it.pressed } >= 2) {
+                                        if (dragging) {
+                                            dragX = startX
+                                            dragY = startY
+                                            currentOnDrag(startX, startY)
+                                        }
                                         currentOnPinTouchActiveChange(false)
                                         break
                                     }
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     if (change.pressed) {
+                                        if (change.isConsumed) continue
                                         val delta = change.positionChange()
                                         if (!dragging) {
                                             totalMove += delta
@@ -563,7 +598,7 @@ private fun SpotPlanCirclePin(
                                             currentOnDrag(dragX, dragY)
                                         }
                                     } else {
-                                        if (!dragging && !change.isConsumed) {
+                                        if (!dragging && !change.isConsumed && !currentIsMultiTouchActive()) {
                                             change.consume()
                                             currentOnClick()
                                         }
