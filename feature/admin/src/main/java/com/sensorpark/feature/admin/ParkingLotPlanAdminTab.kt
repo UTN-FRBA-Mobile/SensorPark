@@ -588,24 +588,31 @@ private fun PlanEditorContent(
                 },
                 onTapImage = { x, y ->
                     val target = selectedSpot
-                    if (target != null) {
-                        val wasUnplaced = partition.unplaced.any { it.id == target.id }
+                    val isUnplaced = target != null && partition.unplaced.any { it.id == target.id }
+                    if (target != null && isUnplaced) {
                         onUpdatePositions(
                             editedPositions + (target.id to SpotPlanPosition(levelId = plan.id, x = x, y = y)),
                         )
-                        if (wasUnplaced) {
-                            val nextUnplaced = partition.unplaced.firstOrNull { it.id != target.id }
-                            selectedSpotId = nextUnplaced?.id
-                            if (nextUnplaced == null) {
-                                trayTab = SpotTrayTab.PLACED
-                            }
+                        val nextUnplaced = partition.unplaced.firstOrNull { it.id != target.id }
+                        selectedSpotId = nextUnplaced?.id
+                        if (nextUnplaced == null) {
+                            trayTab = SpotTrayTab.PLACED
                         }
+                    } else {
+                        // Un lugar ya ubicado sólo se reubica arrastrándolo; tocar otra zona lo deselecciona.
+                        selectedSpotId = null
                     }
                 },
                 onMoveSpot = { movedSpot, x, y ->
                     selectedSpotId = movedSpot.id
+                    val originalPos = normalizedSpots.firstOrNull { it.id == movedSpot.id }?.planPosition
+                    val newPos = SpotPlanPosition(levelId = plan.id, x = x, y = y)
                     onUpdatePositions(
-                        editedPositions + (movedSpot.id to SpotPlanPosition(levelId = plan.id, x = x, y = y)),
+                        if (originalPos == newPos) {
+                            editedPositions - movedSpot.id
+                        } else {
+                            editedPositions + (movedSpot.id to newPos)
+                        },
                     )
                 },
             )

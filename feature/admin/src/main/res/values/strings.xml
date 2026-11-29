@@ -95,7 +95,7 @@
     <string name="admin_plan_save_unplaced_body">Todavía quedan lugares pendientes de ubicar en el plano. ¿Querés guardar igual?</string>
     <string name="admin_plan_save_unplaced_confirm">Guardar igual</string>
     <string name="admin_plan_selected_unplaced_hint">Tocá sobre la imagen para ubicarlo.</string>
-    <string name="admin_plan_selected_placed_hint">Arrastralo o tocá otro punto del plano para moverlo.</string>
+    <string name="admin_plan_selected_placed_hint">Arrastralo sobre el plano para moverlo.</string>
     <string name="admin_plan_unselected_title">Ningún lugar seleccionado</string>
     <string name="admin_plan_unselected_hint">Elegí un lugar de la lista para ubicar</string>
     <string name="admin_plan_remove_spot">Quitar del plano</string>
