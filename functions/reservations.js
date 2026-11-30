@@ -8,6 +8,7 @@ const logger = require("firebase-functions/logger");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const rules = require("./reservationRules");
 const notifications = require("./notifications");
+const { notifySensorDetectionAt } = require("./sensorEvents");
 
 const BOOKING_ROLES = ["DRIVER", "ADMIN"];
 
@@ -606,7 +607,9 @@ exports.offerReleasedSpots = onDocumentUpdated("reservations/{reservationId}", a
 
 // Lo que hace el proceso de cada minuto, con la hora como parámetro para poder probarlo:
 // vence las reservas sin check-in, reserva los lugares de las que entraron en su ventana de "ahora"
-// y manda los avisos que correspondan (ver notifications.js). `messaging` reemplaza a FCM en los tests.
+// y manda los avisos que correspondan (ver notifications.js). Si al entrar en la ventana el lugar ya
+// estaba ocupado por un auto (llegó antes, sin check-in), avisa como si el sensor lo acabara de
+// detectar: el trigger de sensorEvents.js no lo vio, porque el lugar se ocupó antes de la ventana. `messaging` reemplaza a FCM en los tests.
 // Es idempotente: correrlo dos veces seguidas no cambia nada ni avisa de nuevo la segunda vez.
 async function processReservationsAt(db, now, { messaging } = {}) {
   let expired = 0;
@@ -630,6 +633,7 @@ async function processReservationsAt(db, now, { messaging } = {}) {
     await notifyQuietly(db, reservation, "reservation_expired", messaging);
   }
 
+  const occupiedBefore = [];
   const windowEnd = new Date(now.getTime() + rules.NOW_WINDOW_MINUTES * 60 * 1000);
   const upcoming = await db.collection("reservations")
     .where("status", "==", "CONFIRMED")
@@ -640,10 +644,21 @@ async function processReservationsAt(db, now, { messaging } = {}) {
     const spotRef = db.doc(`parkingLots/${reservation.parkingLotId}/spots/${reservation.spotId}`);
     await db.runTransaction(async (tx) => {
       const spot = await tx.get(spotRef);
+      if (spot.exists && spot.get("status") === "OCCUPIED" && !spot.get("inUseBy")) {
+        occupiedBefore.push(reservation);
+        return;
+      }
       if (!spot.exists || spot.get("status") !== "FREE") return;
       tx.update(spotRef, { status: "RESERVED", updatedAt: FieldValue.serverTimestamp() });
       reserved++;
     });
+  }
+
+  // Una sola vez por reserva: notifySensorDetectionAt marca `notices.sensorDetected`.
+  let occupiedNotified = 0;
+  for (const reservation of occupiedBefore) {
+    const notifiedId = await notifySensorDetectionAt(db, reservation.parkingLotId, reservation.spotId, now, { messaging });
+    if (notifiedId) occupiedNotified++;
   }
 
   // Ofertas de la lista de espera que nadie contestó a tiempo: el lugar pasa al siguiente de la fila.
@@ -665,7 +680,7 @@ async function processReservationsAt(db, now, { messaging } = {}) {
 
 
   const notified = await sendDueNotices(db, now, messaging);
-  return { expired, reserved, offersMissed, notified };
+  return { expired, reserved, occupiedNotified, offersMissed, notified };
 }
 
 // Avisos que dependen de la hora: reserva por vencer, franja por terminar y estadía prolongada.

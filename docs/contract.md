@@ -194,7 +194,8 @@ mensaje aparte: la app escucha el documento del lugar y recibe el cambio.
 
 Cuando un lugar pasa a `OCCUPIED` sin check-in (sin `inUseBy`) y tiene una reserva confirmada en su
 ventana de llegada, el backend no sabe si el auto es del conductor o de otro: le manda el aviso
-`arrival_sensor_detected` (CU-13), que abre el check-in. Ahí confirma que llegó o pide otro lugar.
+`arrival_sensor_detected` (CU-13), que abre el check-in. Ahí confirma que llegó o pide otro lugar. Si el auto había llegado antes de la
+ventana, el aviso sale cuando la reserva entra en ella (lo manda `processReservations`).
 
 ## Cloud Functions invocables
 
@@ -253,7 +254,7 @@ Ejemplo de `createReservation`:
 | --- | --- | --- |
 | `assignInitialRole` | alta de `users/{uid}` | Asigna el rol pedido como custom claim. |
 | `updateFreeSpotCounters` | cambio en un lugar | Recalcula los contadores del estacionamiento. |
-| `processReservations` | cada minuto | Reserva el lugar de las que entran en su ventana de "ahora", vence las que no hicieron check-in, vence las ofertas sin respuesta y manda los avisos de la hora. |
+| `processReservations` | cada minuto | Reserva el lugar de las que entran en su ventana de "ahora", vence las que no hicieron check-in, vence las ofertas sin respuesta y manda los avisos de la hora. Si al entrar en la ventana el lugar ya está ocupado sin check-in, manda `arrival_sensor_detected`. |
 | `offerReleasedSpots` | una reserva deja de estar activa | Le ofrece el lugar al primero de la lista de espera. |
 | `notifyReservationCreated` | alta de una reserva | Avisa a los otros teléfonos del usuario. |
 | `claimDevice` | alta de un dispositivo | Saca ese teléfono de la cuenta anterior. |

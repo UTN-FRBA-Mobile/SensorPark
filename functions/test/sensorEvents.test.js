@@ -10,6 +10,7 @@ const { getFirestore, GeoPoint, Timestamp } = require("firebase-admin/firestore"
 const {
   arrivingReservation, statusAfterSensorEvent, isUnconfirmedArrival, notifySensorDetectionAt,
 } = require("../sensorEvents");
+const { processReservationsAt } = require("../reservations");
 
 const MINUTE = 60 * 1000;
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -257,6 +258,41 @@ describe("contra los emuladores", () => {
     const messaging = fakeMessaging();
     assert.equal(await notifySensorDetectionAt(db, lotId, "07", new Date(), { messaging }), null);
     assert.equal(messaging.sent.length, 0);
+  });
+
+  test("si el lugar ya estaba ocupado al entrar la reserva en su ventana, avisa una vez", async () => {
+    const { uid } = await user("DRIVER", ["tel-sensor-antes"]);
+    // Lejos en el tiempo, para no cruzarse con las reservas de otros tests al correr el proceso.
+    const arrivesAt = new Date(Date.now() + 4 * 24 * 60 * MINUTE + counter * 7 * MINUTE);
+    arrivesAt.setSeconds(0, 0);
+    const lotId = unique("lot-ocupado-antes");
+    await db.doc(`parkingLots/${lotId}`).set({ name: "Playa", toleranceMinutes: 15 });
+    // El auto llegó antes de la ventana: el lugar ya figura ocupado, sin check-in.
+    await db.doc(`parkingLots/${lotId}/spots/07`).set({ code: "07", type: "STANDARD", status: "OCCUPIED" });
+    const ref = db.collection("reservations").doc();
+    await ref.set({
+      parkingLotId: lotId, spotId: "07", spotCode: "07", spotType: "STANDARD",
+      arrivesAt: Timestamp.fromDate(arrivesAt), durationMinutes: 60,
+      endsAt: Timestamp.fromDate(new Date(arrivesAt.getTime() + 60 * MINUTE)),
+      toleranceUntil: Timestamp.fromDate(new Date(arrivesAt.getTime() + 15 * MINUTE)),
+      status: "CONFIRMED",
+    });
+    await ref.update({ userId: uid });
+    const messaging = fakeMessaging();
+    const sentToMe = () => messaging.sent.filter((m) => m.tokens.includes("tel-sensor-antes")).map((m) => m.data.type);
+
+    // Antes de la ventana no pasa nada.
+    await processReservationsAt(db, new Date(arrivesAt.getTime() - 30 * MINUTE), { messaging });
+    assert.deepEqual(sentToMe(), []);
+
+    const now = new Date(arrivesAt.getTime() - 10 * MINUTE);
+    await processReservationsAt(db, now, { messaging });
+    assert.deepEqual(sentToMe(), ["arrival_sensor_detected"]);
+    // El lugar sigue ocupado por ese auto, y el conductor decide en el check-in.
+    assert.equal((await db.doc(`parkingLots/${lotId}/spots/07`).get()).get("status"), "OCCUPIED");
+
+    await processReservationsAt(db, new Date(now.getTime() + MINUTE), { messaging });
+    assert.deepEqual(sentToMe(), ["arrival_sensor_detected"]);
   });
 
   test("con los avisos de llegada apagados, marca la reserva pero no manda nada", async () => {
