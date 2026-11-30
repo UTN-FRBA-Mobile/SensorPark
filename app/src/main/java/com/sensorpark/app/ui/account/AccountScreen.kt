@@ -1,6 +1,10 @@
 package com.sensorpark.app.ui.account
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role as SemanticsRole
+import com.sensorpark.core.ui.components.ScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,14 +68,12 @@ fun AccountScreen(
     val notifications by vm.notifications.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(title = stringResource(R.string.account_title))
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.account_title),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -133,11 +135,14 @@ fun AccountScreen(
             CategorySelector(selected = current, onSelect = vm::setCategory)
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        NotificationPreferences(
-            preferences = notifications,
-            onToggle = vm::setNotificationEnabled,
-        )
+        // Los avisos (reservas, recordatorios, llegada y lista de espera) son del conductor.
+        if (state.role == Role.DRIVER) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            NotificationPreferences(
+                preferences = notifications,
+                onToggle = vm::setNotificationEnabled,
+            )
+        }
 
         if (BuildConfig.DEBUG || state.role == Role.ADMIN) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -194,6 +199,7 @@ fun AccountScreen(
             )
         }
     }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -242,24 +248,40 @@ private fun NotificationPreferences(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
         )
         NotificationType.entries.forEach { type ->
+            val enabled = preferences.isEnabled(type)
+            // Toda la fila es el interruptor: se toca en cualquier parte y el lector dice qué aviso es.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = enabled, role = SemanticsRole.Switch, onValueChange = { onToggle(type, it) })
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(type.label()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                Switch(
-                    checked = preferences.isEnabled(type),
-                    onCheckedChange = { onToggle(type, it) },
-                )
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(type.label()),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(type.description()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = enabled, onCheckedChange = null)
             }
         }
     }
+}
+
+private fun NotificationType.description(): Int = when (this) {
+    NotificationType.RESERVATION -> R.string.account_notifications_reservation_desc
+    NotificationType.REMINDER -> R.string.account_notifications_reminder_desc
+    NotificationType.ARRIVAL -> R.string.account_notifications_arrival_desc
+    NotificationType.WAITLIST -> R.string.account_notifications_waitlist_desc
 }
 
 private fun NotificationType.label(): Int = when (this) {

@@ -38,10 +38,12 @@ import com.sensorpark.domain.model.SpotStatus
 import com.sensorpark.domain.model.SpotType
 
 /**
- * Devuelve el par (fondo, borde/texto) para dibujar un lugar tanto en la matriz como en el plano,
+ * Devuelve el par (fondo, borde/texto) para dibujar un lugar tanto en la grilla como en el plano,
  * adaptado al tema claro u oscuro de [colors].
- * Cuando está libre, usa el color de su categoría ([type]), o `colors.ineligible` si es
- * preferencial y el conductor no cumple esa prioridad ([eligible] = `false`).
+ *
+ * El color dice sólo el ESTADO: un lugar libre es verde lleno sea del tipo que sea (el tipo se muestra
+ * aparte, con un ícono). Un preferencial libre que el conductor no puede usar ([eligible] = `false`)
+ * va blanco con borde gris, para no confundirse ni con libre ni con fuera de servicio.
  */
 fun spotVisualColor(
     status: SpotStatus,
@@ -51,12 +53,15 @@ fun spotVisualColor(
 ): StatusColor = when {
     status != SpotStatus.FREE -> status.color(colors)
     !eligible && type == SpotType.PRIORITY -> colors.ineligible
-    else -> when (type) {
-        SpotType.STANDARD -> colors.positive
-        SpotType.PRIORITY -> colors.priority
-        SpotType.EV_CHARGING -> colors.electric
-        SpotType.MOTORCYCLE -> colors.motorcycle
-    }
+    else -> colors.freeSpot
+}
+
+/** Colores de la pastilla del tipo de lugar (leyenda y detalle), independientes del estado. */
+fun SpotType.typeColor(colors: SensorParkColors): StatusColor = when (this) {
+    SpotType.STANDARD -> colors.neutral
+    SpotType.PRIORITY -> colors.priority
+    SpotType.EV_CHARGING -> colors.electric
+    SpotType.MOTORCYCLE -> colors.motorcycle
 }
 
 fun SpotType.legendIcon(): ImageVector? = when (this) {
@@ -133,12 +138,7 @@ fun SpotTypeLegendChip(
     type: SpotType,
     modifier: Modifier = Modifier,
 ) {
-    val visualColor = spotVisualColor(
-        status = SpotStatus.FREE,
-        type = type,
-        colors = SensorParkTheme.colors,
-        eligible = true,
-    )
+    val visualColor = type.typeColor(SensorParkTheme.colors)
     val icon = type.legendIcon()
     val shape = RoundedCornerShape(50)
 

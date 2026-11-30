@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.sensorpark.core.ui.components.ScreenHeader
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,13 +51,15 @@ import com.sensorpark.domain.model.SpotStatus
  * manda al conductor el aviso para confirmar su llegada.
  */
 @Composable
-fun SensorConsoleScreen(vm: SensorConsoleViewModel = hiltViewModel()) {
+fun SensorConsoleScreen(vm: SensorConsoleViewModel = hiltViewModel(), onBack: (() -> Unit)? = null) {
     val lots by vm.lots.collectAsStateWithLifecycle()
     val selectedLotId by vm.selectedLotId.collectAsStateWithLifecycle()
     val lotSpots by vm.lotSpots.collectAsStateWithLifecycle()
     val workingSpotId by vm.workingSpotId.collectAsStateWithLifecycle()
     val lastReport by vm.lastReport.collectAsStateWithLifecycle()
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(title = stringResource(R.string.sensors_title), onBack = onBack)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -64,10 +67,6 @@ fun SensorConsoleScreen(vm: SensorConsoleViewModel = hiltViewModel()) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.sensors_title),
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                )
                 Text(
                     text = stringResource(R.string.sensors_intro),
                     style = MaterialTheme.typography.bodyMedium,
@@ -120,6 +119,7 @@ fun SensorConsoleScreen(vm: SensorConsoleViewModel = hiltViewModel()) {
                 }
             }
         }
+    }
     }
 }
 

@@ -246,6 +246,7 @@ private fun NavGraphBuilder.searchTab(nav: NavHostController) {
                 onReserve = { nav.navigate(Route.Reserve.create(it)) },
                 onReserveSpot = { parkingLotId, spot -> nav.navigate(Route.Reserve.create(parkingLotId, spot)) },
                 onOpenPlan = { nav.navigate(Route.ParkingLotPlan.create(it)) },
+                onBack = { nav.popBackStack() },
             )
         }
         composable(Route.ParkingLotPlan.pattern) { entry ->
@@ -274,6 +275,7 @@ private fun NavGraphBuilder.searchTab(nav: NavHostController) {
                 // A la lista, donde está la reserva nueva: no a la pantalla que había quedado
                 // abierta en esa pestaña (por ejemplo el resumen de una reserva anterior).
                 onOpenMyReservations = { nav.openTabAtStart(Tab.RESERVATIONS) },
+                onBack = { nav.popBackStack() },
             )
         }
     }
@@ -312,7 +314,10 @@ private fun NavGraphBuilder.reservationsTab(nav: NavHostController) {
             route = Route.CheckIn.pattern,
             deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.CHECK_IN }),
         ) { entry ->
-            CheckInScreen(reservationId = entry.arguments?.getString(DeepLinks.ARG_RESERVATION_ID).orEmpty())
+            CheckInScreen(
+                reservationId = entry.arguments?.getString(DeepLinks.ARG_RESERVATION_ID).orEmpty(),
+                onBack = { if (!nav.popBackStack()) nav.goToTabStart(Tab.RESERVATIONS) },
+            )
         }
     }
 }
@@ -334,6 +339,7 @@ private fun NavGraphBuilder.parkingLotsTab(nav: NavHostController, uid: String, 
                 onEditPlan = { spotId ->
                     nav.navigate(Route.EditParkingLotPlan.create(lotId, spotId))
                 },
+                onBack = { nav.popBackStack() },
             )
         }
         composable(
@@ -359,6 +365,7 @@ private fun NavGraphBuilder.parkingLotsTab(nav: NavHostController, uid: String, 
                         popUpTo(Route.CreateParkingLot.pattern) { inclusive = true }
                     }
                 },
+                onBack = { nav.popBackStack() },
             )
         }
     }
@@ -378,7 +385,7 @@ private fun NavGraphBuilder.accountTab(nav: NavHostController, state: SessionSta
             DiagnosticsScreen()
         }
         composable(Route.SensorConsole.pattern) {
-            SensorConsoleScreen()
+            SensorConsoleScreen(onBack = { nav.popBackStack() })
         }
     }
 }

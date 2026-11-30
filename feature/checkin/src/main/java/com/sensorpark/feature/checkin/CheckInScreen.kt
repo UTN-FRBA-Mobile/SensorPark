@@ -1,6 +1,17 @@
 package com.sensorpark.feature.checkin
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import com.sensorpark.core.ui.components.CountdownPanel
+import com.sensorpark.core.ui.components.ScreenHeader
+import com.sensorpark.core.ui.components.SpotBadgeSize
+import com.sensorpark.core.ui.components.SpotCodeBadge
+import com.sensorpark.core.ui.theme.Ink
+import com.sensorpark.core.ui.theme.PrimaryBlue
+import com.sensorpark.core.ui.theme.SignalYellow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,7 +71,7 @@ private val DAY = DateTimeFormatter.ofPattern("dd/MM").withZone(ReservationRules
  * estadía en curso o el resumen final.
  */
 @Composable
-fun CheckInScreen(reservationId: String, vm: CheckInViewModel = hiltViewModel()) {
+fun CheckInScreen(reservationId: String, vm: CheckInViewModel = hiltViewModel(), onBack: (() -> Unit)? = null) {
     val state by vm.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(reservationId) { vm.load(reservationId) }
@@ -79,10 +90,12 @@ fun CheckInScreen(reservationId: String, vm: CheckInViewModel = hiltViewModel())
         return
     }
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(title = stringResource(R.string.check_in_title), onBack = onBack)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .safeDrawingPadding()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -98,20 +111,26 @@ fun CheckInScreen(reservationId: String, vm: CheckInViewModel = hiltViewModel())
                 } else {
                     Details(reservation, lot)
                     val summary = state.summary
+                    // El mensaje (por ejemplo "estás lejos") va pegado al botón que lo causó.
+                    val message: @Composable () -> Unit = { state.message?.let { Message(it, onDismiss = vm::dismissMessage) } }
                     when {
-                        summary != null -> Summary(summary, reservation)
-                        state.isInUse -> Stay(state, reservation, onCheckOut = vm::checkOut)
+                        summary != null -> {
+                            Summary(summary, reservation)
+                            message()
+                        }
+                        state.isInUse -> Stay(state, reservation, now, onCheckOut = vm::checkOut, message = message)
                         else -> CheckIn(
                             state = state,
                             now = now,
                             onCheckIn = vm::checkIn,
                             onRequestAnotherSpot = vm::requestAnotherSpot,
+                            message = message,
                         )
                     }
-                    state.message?.let { Message(it, onDismiss = vm::dismissMessage) }
                 }
             }
         }
+    }
     }
 }
 
@@ -134,79 +153,31 @@ private fun NoticeCard(text: String) {
 
 @Composable
 private fun Details(reservation: Reservation, lot: ParkingLot?) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = stringResource(R.string.check_in_title),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        )
-        ReservationStatusBadge(reservation.status)
-    }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpotCodeBadge(code = reservation.spotCode)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = lot?.name ?: stringResource(R.string.check_in_unknown_lot),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 lot?.address?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DirectionsCar,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
                 Text(
-                    text = stringResource(R.string.check_in_spot, reservation.spotCode),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    text = stringResource(R.string.check_in_slot, TIME.format(reservation.arrivesAt), TIME.format(reservation.endsAt)),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.check_in_slot,
-                        TIME.format(reservation.arrivesAt),
-                        TIME.format(reservation.endsAt),
-                    ),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                )
+                ReservationStatusBadge(reservation.status)
             }
         }
     }
@@ -218,90 +189,70 @@ private fun CheckIn(
     now: Instant,
     onCheckIn: () -> Unit,
     onRequestAnotherSpot: () -> Unit,
+    message: @Composable () -> Unit,
 ) {
     val left = state.toleranceLeft(now)
     val opensAt = state.checkInOpensAt
+    val tooEarly = opensAt != null && state.isTooEarly(now)
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (opensAt != null && state.isTooEarly(now)) {
-                // Sin esto, el botón aparece gris y "te quedan 11 h" se lee como si ya se pudiera.
-                Text(
-                    text = if (DAY.format(opensAt) == DAY.format(now)) {
-                        stringResource(R.string.check_in_too_early_today, TIME.format(opensAt))
-                    } else {
-                        stringResource(R.string.check_in_too_early_other_day, DAY.format(opensAt), TIME.format(opensAt))
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else if (left.isZero) {
-                Text(
-                    text = stringResource(R.string.check_in_tolerance_over),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.error,
-                )
+    if (tooEarly) {
+        // Sin esto, el botón aparece gris y "te quedan 11 h" se lee como si ya se pudiera.
+        Text(
+            text = if (DAY.format(opensAt) == DAY.format(now)) {
+                stringResource(R.string.check_in_too_early_today, TIME.format(opensAt))
             } else {
-                Text(
-                    text = stringResource(R.string.check_in_tolerance_left, format(left)),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+                stringResource(R.string.check_in_too_early_other_day, DAY.format(opensAt), TIME.format(opensAt))
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+        )
+    } else if (left.isZero) {
+        Text(
+            text = stringResource(R.string.check_in_tolerance_over),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    } else {
+        CountdownPanel(label = stringResource(R.string.check_in_tolerance_label), value = format(left))
+    }
+    Text(
+        text = stringResource(R.string.check_in_location_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    // Antes de poder hacer el check-in, "ocupado" es sólo el auto que está ahora: no es un problema todavía.
+    if (state.spotTaken && !tooEarly) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
-                text = stringResource(R.string.check_in_location_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.check_in_spot_taken_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            Text(
+                text = stringResource(R.string.check_in_spot_taken_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            PrimaryButton(
+                text = stringResource(R.string.check_in_request_another_spot),
+                onClick = onRequestAnotherSpot,
+                enabled = !state.working,
             )
         }
     }
 
-    if (state.spotTaken) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.check_in_spot_taken_title),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.check_in_spot_taken_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(
-                    onClick = onRequestAnotherSpot,
-                    enabled = !state.working,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.check_in_request_another_spot),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
-            }
-        }
-    }
-
+    message()
     PrimaryButton(
         text = stringResource(if (state.working) R.string.check_in_working else R.string.check_in_action),
         onClick = onCheckIn,
@@ -310,52 +261,37 @@ private fun CheckIn(
     )
 }
 
+/** Estacionado: el lugar grande, como para verlo desde el auto, y cuánto queda de la franja. */
 @Composable
-private fun Stay(state: CheckInState, reservation: Reservation, onCheckOut: () -> Unit) {
-    val statusColors = SensorParkTheme.colors
-    val sensorColor = if (state.spotConfirmed) statusColors.positive else statusColors.warning
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.check_in_done_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+private fun Stay(state: CheckInState, reservation: Reservation, now: Instant, onCheckOut: () -> Unit, message: @Composable () -> Unit) {
+    val left = Duration.between(now, reservation.endsAt)
+    val over = left.isNegative
+    BigPanel {
+        Text(stringResource(R.string.check_in_done_title), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        SpotCodeBadge(code = reservation.spotCode, size = SpotBadgeSize.Huge, onDark = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PanelStat(
+                label = stringResource(if (over) R.string.check_out_over_label else R.string.check_out_left_label),
+                value = format(if (over) left.negated() else left),
+                modifier = Modifier.weight(1f),
             )
-            Surface(
-                color = sensorColor.container,
-                contentColor = sensorColor.content,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, sensorColor.content.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = if (state.spotConfirmed) {
-                        stringResource(R.string.check_in_spot_confirmed)
-                    } else {
-                        stringResource(R.string.check_in_spot_waiting)
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.check_out_until, TIME.format(reservation.endsAt)),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            PanelStat(
+                label = stringResource(R.string.check_out_until_label),
+                value = TIME.format(reservation.endsAt),
+                modifier = Modifier.weight(1f),
             )
         }
+        Text(
+            text = if (state.spotConfirmed) {
+                stringResource(R.string.check_in_spot_confirmed)
+            } else {
+                stringResource(R.string.check_in_spot_waiting)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+        )
     }
-
+    message()
     PrimaryButton(
         text = stringResource(if (state.working) R.string.check_in_working else R.string.check_out_action),
         onClick = onCheckOut,
@@ -366,41 +302,62 @@ private fun Stay(state: CheckInState, reservation: Reservation, onCheckOut: () -
 
 @Composable
 private fun Summary(summary: CheckOutSummary, reservation: Reservation) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.check_out_summary_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            )
-            Text(
-                text = stringResource(R.string.check_out_summary_stay, summary.stayMinutes, reservation.durationMinutes),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    BigPanel {
+        Text(stringResource(R.string.check_out_summary_title), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        SpotCodeBadge(code = reservation.spotCode, size = SpotBadgeSize.Large, onDark = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PanelStat(
+                label = stringResource(R.string.check_out_stay_label),
+                value = stringResource(R.string.check_out_stay_value, summary.stayMinutes),
+                detail = stringResource(R.string.check_out_stay_detail, reservation.durationMinutes),
+                modifier = Modifier.weight(1f),
             )
             // Formato argentino: "$2.500".
-            Text(
-                text = stringResource(R.string.check_out_summary_amount, formatAmount(summary.amount)),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
+            PanelStat(
+                label = stringResource(R.string.check_out_amount_label),
+                value = formatAmount(summary.amount),
+                modifier = Modifier.weight(1f),
             )
-            if (summary.stayMinutes > reservation.durationMinutes) {
-                Text(
-                    text = stringResource(R.string.check_out_summary_overstay),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
         }
+        if (summary.stayMinutes > reservation.durationMinutes) {
+            Text(
+                text = stringResource(R.string.check_out_summary_overstay),
+                style = MaterialTheme.typography.titleSmall,
+                color = Ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SignalYellow, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BigPanel(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PrimaryBlue, RoundedCornerShape(20.dp))
+            .padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun PanelStat(label: String, value: String, modifier: Modifier = Modifier, detail: String? = null) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF0E3B91), RoundedCornerShape(14.dp))
+            .padding(10.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.White)
     }
 }
 

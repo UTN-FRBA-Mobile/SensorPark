@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -79,8 +80,8 @@ class ReservationScreensUiTest {
         }
 
         compose.onNodeWithText("¡Listo, reservaste!").assertExists()
-        compose.onNodeWithText("Lugar 07").assertExists()
-        compose.onNodeWithText("para hacer el check-in", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Lugar 07").assertExists()
+        compose.onNodeWithText("para hacer el check-in", substring = true, ignoreCase = true).assertExists()
         compose.screenshot("02-reserva-confirmada")
     }
 
@@ -100,7 +101,7 @@ class ReservationScreensUiTest {
         compose.onNodeWithText("Ahora").assertIsDisplayed()
         compose.onNodeWithText("UTN Medrano").assertExists()
         compose.onNodeWithText("Confirmada").assertExists()
-        compose.onNodeWithText("para hacer el check-in", substring = true).assertExists()
+        compose.onNodeWithText("para hacer el check-in", substring = true, ignoreCase = true).assertExists()
         compose.onNodeWithText("Hacer check-in").assertExists()
         compose.screenshot("03-mis-reservas")
     }
@@ -144,7 +145,7 @@ class ReservationScreensUiTest {
         compose.settle()
 
         compose.onNodeWithText("En uso").assertExists()
-        compose.onNodeWithText("de la franja reservada", substring = true).assertExists()
+        compose.onNodeWithText("te quedan", substring = true).assertExists()
         compose.onNodeWithText("Ver la estadía y salir").assertExists()
     }
 

@@ -53,6 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sensorpark.core.ui.components.AvailabilityBadge
+import com.sensorpark.core.ui.components.SpotBadgeSize
+import com.sensorpark.core.ui.components.SpotCodeBadge
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.sensorpark.core.ui.components.ScreenHeader
 import com.sensorpark.core.ui.components.ErrorContent
 import com.sensorpark.core.ui.components.LoadingContent
 import com.sensorpark.core.ui.components.ReservationStatusBadge
@@ -83,6 +90,7 @@ private enum class PanelTab(val title: Int) {
 fun ParkingLotPanelScreen(
     parkingLotId: String,
     onEditPlan: (spotId: String?) -> Unit = {},
+    onBack: (() -> Unit)? = null,
     vm: ParkingLotPanelViewModel = hiltViewModel(),
     formVm: ParkingLotFormViewModel = hiltViewModel(),
 ) {
@@ -92,7 +100,7 @@ fun ParkingLotPanelScreen(
     when (val current = result) {
         null -> LoadingContent()
         is DataResult.Failure -> ErrorContent(current.reason, onRetry = vm::retry)
-        is DataResult.Success -> Panel(current.value, onEditPlan, vm, formVm)
+        is DataResult.Success -> Panel(current.value, onEditPlan, onBack, vm, formVm)
     }
 }
 
@@ -100,29 +108,19 @@ fun ParkingLotPanelScreen(
 private fun Panel(
     lot: ParkingLot,
     onEditPlan: (spotId: String?) -> Unit,
+    onBack: (() -> Unit)?,
     vm: ParkingLotPanelViewModel,
     formVm: ParkingLotFormViewModel,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = lot.name,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    text = lot.address,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            AvailabilityBadge(lot.freeSpots, lot.capacity)
-        }
+        ScreenHeader(
+            title = lot.name,
+            subtitle = lot.address,
+            onBack = onBack,
+            actions = { AvailabilityBadge(lot.freeSpots, lot.capacity) },
+        )
         TabRow(
             selectedTabIndex = selected,
             containerColor = MaterialTheme.colorScheme.surface,
@@ -246,40 +244,44 @@ private fun SpotRow(
         ),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.admin_spot_code, spot.code),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SpotCodeBadge(code = spot.code, size = SpotBadgeSize.Small)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SpotStatusChip(spot.status)
                     Text(
                         text = spot.priorityCategory?.let { stringResource(R.string.admin_spot_type_for, spot.type.label(), it.adminLabel()) }
                             ?: spot.type.label(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                SpotStatusChip(spot.status)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            // Cada acción dice de qué lugar es: con el lector, "Borrar" solo no alcanza.
+            val toggleLabel = stringResource(
+                if (spot.status == SpotStatus.OUT_OF_SERVICE) R.string.admin_spots_back_in_service
+                else R.string.admin_spots_out_of_service,
+            )
+            val editLabel = stringResource(R.string.admin_spots_edit)
+            val deleteLabel = stringResource(R.string.admin_spots_delete)
+            val describe = @Composable { action: String -> stringResource(R.string.admin_spot_action_description, action, spot.code) }
+            val editDesc = describe(editLabel)
+            val toggleDesc = describe(toggleLabel)
+            val deleteDesc = describe(deleteLabel)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onEdit, enabled = !working) {
-                    Text(stringResource(R.string.admin_spots_edit))
+                TextButton(onClick = onEdit, enabled = !working, modifier = Modifier.semantics { contentDescription = editDesc }) {
+                    Text(editLabel)
                 }
-                TextButton(onClick = onToggleService, enabled = !working) {
-                    Text(
-                        stringResource(
-                            if (spot.status == SpotStatus.OUT_OF_SERVICE) R.string.admin_spots_back_in_service
-                            else R.string.admin_spots_out_of_service,
-                        ),
-                    )
+                TextButton(onClick = onToggleService, enabled = !working, modifier = Modifier.semantics { contentDescription = toggleDesc }) {
+                    Text(toggleLabel)
                 }
                 TextButton(
                     onClick = onDelete,
                     enabled = !working,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.semantics { contentDescription = deleteDesc },
                 ) {
-                    Text(stringResource(R.string.admin_spots_delete))
+                    Text(deleteLabel)
                 }
             }
         }
@@ -297,6 +299,10 @@ private fun SpotDialog(
     onSave: (SpotDraft) -> Unit,
 ) {
     var draft by remember(edit) { mutableStateOf(edit.draft) }
+    // El código sugerido viene seleccionado: lo que se escribe lo reemplaza en vez de sumarse ("1501").
+    var codeField by remember(edit) {
+        mutableStateOf(TextFieldValue(edit.draft.code, selection = TextRange(0, if (edit.isNew) edit.draft.code.length else 0)))
+    }
     var tried by remember(edit) { mutableStateOf(false) }
     val problems = if (tried) draft.problems(takenCodes) else emptySet()
     AlertDialog(
@@ -305,8 +311,11 @@ private fun SpotDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = draft.code,
-                    onValueChange = { draft = draft.copy(code = it) },
+                    value = codeField,
+                    onValueChange = {
+                        codeField = it
+                        draft = draft.copy(code = it.text)
+                    },
                     label = { Text(stringResource(R.string.admin_spot_code_label)) },
                     // El código es el id del lugar: no se cambia una vez creado.
                     enabled = edit.isNew,
@@ -315,6 +324,7 @@ private fun SpotDialog(
                     supportingText = when {
                         SpotProblem.CODE_REQUIRED in problems -> { { Text(stringResource(R.string.admin_spot_code_required)) } }
                         SpotProblem.CODE_TAKEN in problems -> { { Text(stringResource(R.string.admin_spot_code_taken)) } }
+                        edit.isNew -> { { Text(stringResource(R.string.admin_spot_code_suggested)) } }
                         else -> null
                     },
                     singleLine = true,

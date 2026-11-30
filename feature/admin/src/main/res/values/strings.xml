@@ -51,6 +51,8 @@
     <string name="admin_spot_code_label">Código del lugar</string>
     <string name="admin_spot_code_required">Poné el código pintado en el piso, por ejemplo 07.</string>
     <string name="admin_spot_code_taken">Ya hay un lugar con ese código.</string>
+    <string name="admin_spot_code_suggested">Sugerido: el siguiente número. Escribí para reemplazarlo.</string>
+    <string name="admin_spot_action_description">%1$s el lugar %2$s</string>
     <string name="admin_spot_type_for">%1$s · %2$s</string>
     <string name="admin_spot_category">¿Para quién es?</string>
     <string name="admin_spot_category_required">Elegí para qué categoría es el lugar preferencial.</string>

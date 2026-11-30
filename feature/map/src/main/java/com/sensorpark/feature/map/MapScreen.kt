@@ -52,6 +52,7 @@ import com.sensorpark.core.ui.components.ParkingLotCard
 import com.sensorpark.core.ui.components.formatDistance
 import com.sensorpark.core.ui.components.label
 import com.sensorpark.core.ui.components.openDirections
+import com.sensorpark.core.ui.components.ScreenHeader
 import com.sensorpark.domain.model.DataResult
 import com.sensorpark.domain.model.NearbyParkingLot
 import com.sensorpark.domain.model.ParkingLot
@@ -135,6 +136,10 @@ fun MapScreen(
             onSelectSpotType = vm::selectSpotType,
         )
 
+        // Sin filtros puestos, "con esos filtros" confundía: el problema es la zona.
+        val emptyText = stringResource(
+            if (filter.spotType != null || filter.onlyWithFreeSpots || favoritesOnly) R.string.nearby_empty else R.string.nearby_empty_area,
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val current = result) {
                 null -> LoadingContent()
@@ -158,6 +163,7 @@ fun MapScreen(
                         onOpenParkingLot = onOpenParkingLot,
                         onDirections = onDirections,
                         onToggleFavorite = vm::toggleFavorite,
+                        emptyText = emptyText,
                         modifier = Modifier.fillMaxSize(),
                     )
                     ViewMode.LIST -> ParkingLotList(
@@ -167,6 +173,7 @@ fun MapScreen(
                         onOpenParkingLot = onOpenParkingLot,
                         onDirections = onDirections,
                         onToggleFavorite = vm::toggleFavorite,
+                        emptyText = emptyText,
                     )
                 }
             }
@@ -178,23 +185,16 @@ fun MapScreen(
 @Composable
 private fun Header(origin: Origin, viewMode: ViewMode, onViewMode: (ViewMode) -> Unit) {
     val radius = formatDistance(NearbyParkingLotsViewModel.RADIUS_METERS)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(R.string.nearby_title),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            )
-            Text(
-                text = when (origin.source) {
-                    OriginSource.DEVICE -> stringResource(R.string.nearby_subtitle_device, radius)
-                    OriginSource.DEFAULT_ZONE ->
-                        stringResource(R.string.nearby_subtitle_default, radius, NearbyParkingLotsViewModel.DEFAULT_ZONE_NAME)
-                    OriginSource.MAP_AREA -> stringResource(R.string.nearby_subtitle_area, radius)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    ScreenHeader(
+        title = stringResource(R.string.nearby_title),
+        subtitle = when (origin.source) {
+            OriginSource.DEVICE -> stringResource(R.string.nearby_subtitle_device, radius)
+            OriginSource.DEFAULT_ZONE ->
+                stringResource(R.string.nearby_subtitle_default, radius, NearbyParkingLotsViewModel.DEFAULT_ZONE_NAME)
+            OriginSource.MAP_AREA -> stringResource(R.string.nearby_subtitle_area, radius)
+        },
+    )
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             SegmentedButton(
                 selected = viewMode == ViewMode.LIST,
@@ -287,10 +287,11 @@ private fun ParkingLotList(
     onOpenParkingLot: (String) -> Unit,
     onDirections: (ParkingLot) -> Unit,
     onToggleFavorite: (String) -> Unit,
+    emptyText: String,
 ) {
     if (lots.isEmpty()) {
         Text(
-            stringResource(R.string.nearby_empty),
+            emptyText,
             modifier = Modifier.padding(16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

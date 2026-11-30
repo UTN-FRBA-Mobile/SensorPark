@@ -111,7 +111,11 @@ class ParkingLotDetailScreenUiTest {
         val spots = FakeSpotAvailabilityRepository(plan(Samples.spot("01"), Samples.spot("02", status = SpotStatus.OCCUPIED)))
         compose.show(spots, onReserveSpot = { _, spot -> picked = spot })
 
-        compose.onNodeWithContentDescription("Lugar 02, ocupado").assertIsNotEnabled()
+        // Un lugar ocupado no se reserva: tocarlo explica por qué, en vez de no hacer nada.
+        compose.onNodeWithContentDescription("Lugar 02, ocupado").performClick()
+        compose.onNodeWithText("Este lugar está ocupado", substring = true).assertExists()
+        assertEquals(null, picked)
+        compose.onNodeWithText("Aceptar").performClick()
         compose.onNodeWithContentDescription("Lugar 01, libre").assertIsEnabled().performClick()
 
         assertEquals("spot-01", picked?.id)
@@ -180,8 +184,8 @@ class ParkingLotDetailScreenUiTest {
             }
         }
 
-        compose.onNodeWithText("Ningún lugar seleccionado").assertExists()
-        compose.onNodeWithText("Seleccioná un lugar libre").assertIsNotEnabled()
+        compose.onNodeWithText("Tocá un lugar").assertExists()
+        compose.onNodeWithText("Elegí un lugar libre").assertIsNotEnabled()
 
         compose.onNodeWithContentDescription("Lugar 01, libre").performClick()
         compose.onNodeWithText("Reservar lugar 01").assertIsEnabled().performClick()

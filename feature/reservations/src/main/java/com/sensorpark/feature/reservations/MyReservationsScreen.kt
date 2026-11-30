@@ -1,6 +1,20 @@
 package com.sensorpark.feature.reservations
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.sensorpark.core.ui.components.CountdownPanel
+import com.sensorpark.core.ui.components.ScreenHeader
+import com.sensorpark.core.ui.components.SpotBadgeSize
+import com.sensorpark.core.ui.components.SpotCodeBadge
+import com.sensorpark.core.ui.components.openDirections
+import com.sensorpark.domain.reservation.ReservationRules
+import com.sensorpark.core.ui.R as CoreR
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,18 +109,16 @@ fun MyReservationsScreen(
         state.loading -> LoadingContent()
         failure != null && state.active == null && state.history.isEmpty() && state.savedStays.isEmpty() ->
             ErrorContent(failure, onRetry = vm::dismissError)
-        else -> Column(
+        else -> Column(Modifier.fillMaxSize()) {
+          ScreenHeader(title = stringResource(R.string.my_reservations_title))
+          Column(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.my_reservations_title),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            )
+          ) {
 
             // Arriba, junto a las reservas que se cancelan: al final de la lista quedaba fuera de la vista.
             state.rejection?.let { Problem(it.message(), vm::dismissError) }
@@ -209,6 +221,7 @@ fun MyReservationsScreen(
                 SectionHeader(stringResource(R.string.my_reservations_saved_stays))
                 state.savedStays.forEach { StayRow(it) }
             }
+          }
         }
     }
 
@@ -216,7 +229,21 @@ fun MyReservationsScreen(
         AlertDialog(
             onDismissRequest = { cancelling = null },
             title = { Text(stringResource(R.string.my_reservations_cancel_title)) },
-            text = { Text(stringResource(R.string.my_reservations_cancel_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Qué reserva se cancela, para no cancelar la que no era.
+                    Text(
+                        text = stringResource(
+                            R.string.my_reservations_spot_and_slot,
+                            reservation.spotCode,
+                            formatDateAndTime(reservation.arrivesAt),
+                            formatTime(reservation.endsAt),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(stringResource(R.string.my_reservations_cancel_body))
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -238,11 +265,16 @@ fun MyReservationsScreen(
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp).semantics { heading() },
     )
 }
 
+/**
+ * La reserva de ahora. Lo primero es el dato que importa en ese momento (cuánto queda para el
+ * check-in, cuánto queda de la franja o cuánto te pasaste) y el lugar con la palabra arriba.
+ */
 @Composable
 private fun ActiveCard(
     card: ReservationCard,
@@ -253,62 +285,71 @@ private fun ActiveCard(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reservation = card.reservation
+    val context = LocalContext.current
+    val inUse = reservation.status == ReservationStatus.IN_USE
+    val overstay = if (inUse) Duration.between(reservation.endsAt, now).takeIf { !it.isNegative && !it.isZero } else null
+    val left = card.toleranceLeft(now)
+    val opensAt = ReservationRules.checkInOpensAt(reservation.arrivesAt)
+    val tooEarly = !inUse && now < opensAt
+    val (label, value) = when {
+        overstay != null -> stringResource(R.string.my_reservations_overstay_label) to "+" + formatDuration(overstay)
+        inUse -> stringResource(R.string.my_reservations_in_use_label) to formatDuration(card.timeLeft(now))
+        // Antes decía "te quedan 2 h 12 min para el check-in" cuando todavía no se podía hacer.
+        tooEarly -> stringResource(R.string.my_reservations_check_in_opens_label) to formatTime(opensAt)
+        left.isZero -> stringResource(R.string.my_reservations_tolerance_over) to "0 min"
+        else -> stringResource(R.string.my_reservations_check_in_label) to formatDuration(left)
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            width = if (highlighted) 2.dp else 1.5.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (highlighted) 1f else 0.6f),
-        ),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(if (highlighted) 2.dp else 1.dp, if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CountdownPanel(
+            label = label,
+            value = value,
+            trailing = { SpotCodeBadge(code = reservation.spotCode, onDark = true) },
+        )
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Header(card, highlighted)
-            val reservation = card.reservation
-            if (reservation.status == ReservationStatus.IN_USE) {
-                Text(
-                    text = stringResource(R.string.my_reservations_time_left, formatDuration(card.timeLeft(now))),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            if (inUse) {
+                if (overstay != null) {
+                    Text(
+                        text = stringResource(R.string.my_reservations_overstay_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 PrimaryButton(
                     text = stringResource(R.string.my_reservations_check_out),
                     onClick = onCheckIn,
                     enabled = !working,
                 )
             } else {
-                val left = card.toleranceLeft(now)
-                if (left.isZero) {
-                    Text(
-                        text = stringResource(R.string.my_reservations_tolerance_over),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.my_reservations_tolerance_left, formatDuration(left)),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
                 PrimaryButton(
                     text = stringResource(R.string.my_reservations_check_in),
                     onClick = onCheckIn,
                     enabled = !working && !left.isZero,
+                    // Se puede abrir antes de hora: la pantalla de check-in explica cuándo se habilita.
                 )
-                OutlinedButton(
-                    onClick = onCancel,
-                    enabled = !working && !left.isZero,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.my_reservations_cancel),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    card.location?.let { location ->
+                        OutlinedButton(
+                            onClick = { context.openDirections(location, card.parkingLotName) },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) { Text(stringResource(CoreR.string.directions_action)) }
+                    }
+                    OutlinedButton(
+                        onClick = onCancel,
+                        enabled = !working && !left.isZero,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.my_reservations_cancel)) }
                 }
             }
         }
@@ -325,17 +366,26 @@ private fun ReservationRow(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             width = if (highlighted) 2.dp else 1.dp,
             color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Header(card, highlighted)
-            action()
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SpotCodeBadge(code = card.reservation.spotCode, size = SpotBadgeSize.Small)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Header(card, highlighted)
+                if (card.reservation.status == ReservationStatus.CONFIRMED) {
+                    val opensAt = ReservationRules.checkInOpensAt(card.reservation.arrivesAt)
+                    Text(
+                        text = stringResource(R.string.my_reservations_check_in_opens, formatTime(opensAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                action()
+            }
         }
     }
 }
@@ -355,7 +405,7 @@ private fun Header(card: ReservationCard, highlighted: Boolean) {
     ) {
         Text(
             text = card.parkingLotName,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )

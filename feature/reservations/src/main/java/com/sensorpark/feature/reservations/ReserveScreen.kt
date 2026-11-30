@@ -1,6 +1,20 @@
 package com.sensorpark.feature.reservations
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.sensorpark.core.ui.components.ScreenHeader
+import com.sensorpark.core.ui.components.SpotBadgeSize
+import com.sensorpark.core.ui.components.SpotCodeBadge
+import com.sensorpark.core.ui.components.SpotTypeTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,6 +31,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
@@ -85,6 +100,7 @@ fun ReserveScreen(
     vm: ReserveViewModel = hiltViewModel(),
     /** El lugar que se tocó en el plano del estacionamiento, si se llegó desde ahí. */
     spot: PickedSpot? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(parkingLotId, spot) { vm.load(parkingLotId, spot) }
@@ -95,206 +111,141 @@ fun ReserveScreen(
         state.loading -> LoadingContent()
         state.parkingLot == null && failure != null -> ErrorContent(failure, onRetry = { vm.load(parkingLotId, spot) })
         confirmation != null -> Confirmation(state, confirmation, onOpenMyReservations)
-        else -> Form(state, vm, onOpenMyReservations)
+        else -> Form(state, vm, onOpenMyReservations, onBack)
     }
 }
 
 @Composable
-private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations: () -> Unit) {
+private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations: () -> Unit, onBack: (() -> Unit)?) {
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.reserve_title), style = MaterialTheme.typography.headlineMedium)
-        state.parkingLot?.let { lot ->
-            Text(lot.name, style = MaterialTheme.typography.titleMedium)
-            Text(lot.address, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        HorizontalDivider()
-
-        Text(
-            text = stringResource(R.string.reserve_when),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = stringResource(R.string.reserve_title),
+            subtitle = state.parkingLot?.name,
+            onBack = onBack,
         )
-        OutlinedButton(
-            onClick = { pickingDate = true },
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        // Lo que se elige scrollea; el resumen y el botón (o el motivo del rechazo) quedan fijos abajo.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CalendarToday,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.reserve_date, state.form.date.dayOfMonth, state.form.date.monthValue),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                )
-            }
-        }
-        OutlinedButton(
-            onClick = { pickingTime = true },
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.reserve_time, formatTime(state.arrivesAt)),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                )
-            }
-        }
+            val picked = state.picked
+            if (picked != null) PickedSpotType(picked, onChange = vm::clearPickedSpot)
 
-        Text(
-            text = stringResource(R.string.reserve_duration),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        )
-        Chips(
-            options = state.durations,
-            selected = state.form.durationMinutes,
-            label = { formatDurationMinutes(it) },
-            onSelect = vm::setDuration,
-        )
-        Text(
-            text = stringResource(R.string.reserve_slot, formatTime(state.arrivesAt), formatTime(state.endsAt)),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
-        )
-
-        val picked = state.picked
-        if (picked != null) {
-            // Llegó desde el plano con un lugar elegido: se reserva ese, no un tipo.
-            Text(
-                text = stringResource(R.string.reserve_picked_spot),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.reserve_picked_spot_value, picked.code, picked.type.label()),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            SectionTitle(stringResource(R.string.reserve_when))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldButton(
+                    label = stringResource(R.string.reserve_day_label),
+                    value = stringResource(R.string.reserve_day_value, state.form.date.dayOfMonth, state.form.date.monthValue),
+                    icon = Icons.Rounded.CalendarToday,
+                    onClick = { pickingDate = true },
+                    modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = vm::clearPickedSpot) { Text(stringResource(R.string.reserve_change_spot)) }
+                FieldButton(
+                    label = stringResource(R.string.reserve_time_label),
+                    value = formatTime(state.arrivesAt),
+                    icon = Icons.Rounded.Schedule,
+                    onClick = { pickingTime = true },
+                    modifier = Modifier.weight(1f),
+                )
             }
-        } else {
-            Text(
-                text = stringResource(R.string.reserve_spot_type),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            )
+
+            SectionTitle(stringResource(R.string.reserve_duration))
             Chips(
-                options = state.spotTypes,
-                selected = state.form.spotType,
-                label = { it.label() },
-                onSelect = vm::setSpotType,
+                options = state.durations,
+                selected = state.form.durationMinutes,
+                label = { formatDurationMinutes(it) },
+                onSelect = vm::setDuration,
             )
-        }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AvailabilityBadge(free = state.freeNow, capacity = state.capacity)
-                Text(
-                    text = stringResource(R.string.reserve_free_now_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (picked == null) {
+                SectionTitle(stringResource(R.string.reserve_spot_type))
+                Chips(
+                    options = state.spotTypes,
+                    selected = state.form.spotType,
+                    label = { it.label() },
+                    onSelect = vm::setSpotType,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AvailabilityBadge(free = state.freeNow, capacity = state.capacity)
+                    Text(
+                        text = stringResource(R.string.reserve_free_now_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            state.parkingLot?.toleranceMinutes?.takeIf { it > 0 }?.let { minutes ->
                 Text(
-                    text = stringResource(R.string.reserve_estimated_amount, formatAmount(state.estimatedAmount)),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = stringResource(R.string.reserve_tolerance_hint, minutes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(4.dp))
-
-        PrimaryButton(
-            text = stringResource(if (state.working) R.string.reserve_working else R.string.reserve_confirm),
-            onClick = vm::confirm,
-            enabled = state.parkingLot != null,
-            loading = state.working,
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+        BottomPanel {
+            val rejection = state.rejection
+            val waitlist = state.waitlist
+            val failure = if (state.parkingLot != null) failureMessage(state) else null
+            when {
+                waitlist != null -> Joined(waitlist, onOpenMyReservations)
+                rejection != null -> Problem(
+                    message = rejection.message(),
+                    alternatives = state.alternatives,
+                    spotType = state.spotType,
+                    onSelectAlternative = { alternative ->
+                        when (alternative) {
+                            is ReserveAlternative.ShorterDuration -> {
+                                vm.setDuration(alternative.minutes)
+                                vm.dismissError()
+                            }
+                            ReserveAlternative.AnotherTime -> {
+                                vm.dismissError()
+                                pickingTime = true
+                            }
+                            is ReserveAlternative.NearestParkingLot -> vm.selectParkingLot(alternative.parkingLot.id)
+                            ReserveAlternative.AnotherParkingLot -> vm.dismissError()
+                        }
+                    },
+                    onDismiss = vm::dismissError,
+                    waitlistAction = if (!state.canJoinWaitlist) null else {
+                        {
+                            PrimaryButton(
+                                text = stringResource(R.string.reserve_join_waitlist),
+                                onClick = vm::joinWaitlist,
+                                enabled = !state.working,
+                            )
+                        }
+                    },
                 )
-            },
-        )
-
-        state.rejection?.let {
-            Problem(
-                message = it.message(),
-                alternatives = state.alternatives,
-                spotType = state.spotType,
-                onSelectAlternative = { alternative ->
-                    when (alternative) {
-                        is ReserveAlternative.ShorterDuration -> {
-                            vm.setDuration(alternative.minutes)
-                            vm.dismissError()
-                        }
-                        ReserveAlternative.AnotherTime -> {
-                            vm.dismissError()
-                            pickingTime = true
-                        }
-                        is ReserveAlternative.NearestParkingLot -> {
-                            vm.selectParkingLot(alternative.parkingLot.id)
-                        }
-                        ReserveAlternative.AnotherParkingLot -> vm.dismissError()
-                    }
-                },
-                onDismiss = vm::dismissError,
-                waitlistAction = if (!state.canJoinWaitlist) null else {
-                    {
-                        PrimaryButton(
-                            text = stringResource(R.string.reserve_join_waitlist),
-                            onClick = vm::joinWaitlist,
-                            enabled = !state.working,
-                        )
-                    }
-                },
-            )
-        }
-        state.waitlist?.let { Joined(it, onOpenMyReservations) }
-        if (state.parkingLot != null) failureMessage(state)?.let {
-            Problem(
-                message = it,
-                alternatives = emptyList(),
-                spotType = state.spotType,
-                onSelectAlternative = {},
-                onDismiss = vm::dismissError,
-            )
+                failure != null -> Problem(
+                    message = failure,
+                    alternatives = emptyList(),
+                    spotType = state.spotType,
+                    onSelectAlternative = {},
+                    onDismiss = vm::dismissError,
+                )
+                else -> {
+                    Summary(state)
+                    PrimaryButton(
+                        text = stringResource(if (state.working) R.string.reserve_working else R.string.reserve_confirm),
+                        onClick = vm::confirm,
+                        enabled = state.parkingLot != null,
+                        loading = state.working,
+                    )
+                }
+            }
         }
     }
 
@@ -316,6 +267,109 @@ private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations
                 vm.setTime(it)
                 pickingTime = false
             },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+}
+
+/** Día u hora: la etiqueta chica arriba y el valor grande, como un campo. */
+@Composable
+private fun FieldButton(label: String, value: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = 60.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/**
+ * Con un lugar elegido en el plano, el tipo ya no se elige: se muestra fijo y bien visible, con el
+ * lugar, para confirmar sin dudas de qué tipo es la reserva.
+ */
+@Composable
+private fun PickedSpotType(picked: PickedSpot, onChange: () -> Unit) {
+    SectionTitle(stringResource(R.string.reserve_spot_type))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SpotCodeBadge(code = picked.code, size = SpotBadgeSize.Small)
+        Column(Modifier.weight(1f)) {
+            Text(picked.type.label(), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = stringResource(R.string.reserve_type_from_spot),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onChange) { Text(stringResource(R.string.reserve_change_spot)) }
+    }
+}
+
+/** Resumen fijo: lugar (o "se asigna al confirmar"), tipo bien visible, franja e importe. */
+@Composable
+private fun Summary(state: ReserveState) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val picked = state.picked
+        if (picked != null) {
+            SpotCodeBadge(code = picked.code, size = SpotBadgeSize.Small)
+        } else {
+            Text(
+                text = stringResource(R.string.reserve_spot_assigned_on_confirm),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .width(76.dp)
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                    .padding(6.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpotTypeTag(state.spotType.label(), large = true)
+            Text(
+                text = stringResource(R.string.reserve_slot, formatTime(state.arrivesAt), formatTime(state.endsAt)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = stringResource(R.string.reserve_estimated_amount, formatAmount(state.estimatedAmount)),
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(96.dp),
+        )
+    }
+}
+
+@Composable
+private fun BottomPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
         )
     }
 }
@@ -468,6 +522,7 @@ private fun Confirmation(
             parkingLotAddress = state.parkingLot?.address,
             confirmation = confirmation,
             onOpenMyReservations = onOpenMyReservations,
+            spotTypeLabel = state.spotType.label(),
         )
     }
 }
@@ -478,6 +533,7 @@ internal fun ReservationConfirmedContent(
     parkingLotAddress: String?,
     confirmation: ReservationConfirmation,
     onOpenMyReservations: () -> Unit,
+    spotTypeLabel: String? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -486,8 +542,8 @@ internal fun ReservationConfirmedContent(
     ) {
         Text(
             text = stringResource(R.string.reserve_done_title),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.weight(1f).padding(end = 12.dp),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.weight(1f).padding(end = 12.dp).semantics { heading() },
         )
         ReservationStatusBadge(ReservationStatus.CONFIRMED)
     }
@@ -495,81 +551,42 @@ internal fun ReservationConfirmedContent(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
+        // El lugar grande, con la palabra arriba, y el tipo bien escrito al lado.
+        Row(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (!parkingLotName.isNullOrBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpotCodeBadge(code = confirmation.spotCode, size = SpotBadgeSize.Large)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (spotTypeLabel != null) SpotTypeTag(spotTypeLabel, large = true)
+                Text(
+                    text = stringResource(R.string.reserve_done_slot, formatTime(confirmation.arrivesAt), formatTime(confirmation.endsAt)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (!parkingLotName.isNullOrBlank()) {
                     Text(
-                        text = parkingLotName,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = listOfNotNull(parkingLotName, parkingLotAddress?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!parkingLotAddress.isNullOrBlank()) {
-                        Text(
-                            text = parkingLotAddress,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DirectionsCar,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.reserve_done_spot, confirmation.spotCode),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.reserve_done_slot,
-                        formatTime(confirmation.arrivesAt),
-                        formatTime(confirmation.endsAt),
-                    ),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                )
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.reserve_done_tolerance, formatTime(confirmation.toleranceUntil)),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(12.dp),
-                )
             }
         }
     }
+
+    Text(
+        text = stringResource(R.string.reserve_done_tolerance, formatTime(confirmation.toleranceUntil)),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+    )
 
     PrimaryButton(
         text = stringResource(R.string.reserve_go_to_my_reservations),
@@ -580,12 +597,28 @@ internal fun ReservationConfirmedContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Opciones grandes y la elegida bien marcada: fondo azul y tilde, no sólo un gris apenas distinto.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
+            val isSelected = option == selected
             FilterChip(
-                selected = option == selected,
+                selected = isSelected,
                 onClick = { onSelect(option) },
-                label = { Text(label(option)) },
+                label = { Text(label(option), style = MaterialTheme.typography.titleSmall) },
+                leadingIcon = if (isSelected) { { Icon(Icons.Rounded.Check, contentDescription = null) } } else null,
+                shape = RoundedCornerShape(12.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = MaterialTheme.colorScheme.outline,
+                    borderWidth = 1.5.dp,
+                ),
+                modifier = Modifier.heightIn(min = 44.dp),
             )
         }
     }

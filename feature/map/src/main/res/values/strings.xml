@@ -5,6 +5,7 @@
     <string name="nearby_subtitle_default">A menos de %1$s de %2$s</string>
     <string name="nearby_subtitle_area">A menos de %1$s de la zona que elegiste en el mapa</string>
     <string name="nearby_empty">No hay estacionamientos con esos filtros.</string>
+    <string name="nearby_empty_area">No hay estacionamientos en esta zona. Mové el mapa o volvé a tu ubicación.</string>
     <string name="nearby_filter_free">Con lugares libres</string>
     <string name="nearby_filter_favorites">Favoritos</string>
     <string name="nearby_view_map">Mapa</string>

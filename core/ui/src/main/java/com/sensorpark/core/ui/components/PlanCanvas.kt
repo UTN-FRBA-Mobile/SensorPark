@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -154,7 +155,7 @@ fun decodePlanImageBitmap(base64: String): ImageBitmap? = try {
 }
 
 private val PlanBoxShape = RoundedCornerShape(16.dp)
-private val PinSize = 34.dp
+private val PinSize = 36.dp
 private const val MaxZoom = 4f
 private const val ZoomStep = 1.4f
 private val PlanArLocale = Locale.forLanguageTag("es-AR")
@@ -451,7 +452,7 @@ private fun PlanZoomControls(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(enabled = scale > 1.02f, role = Role.Button, onClick = onZoomOut),
             ) {
@@ -467,7 +468,8 @@ private fun PlanZoomControls(
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(enabled = scale > 1.02f, role = Role.Button, onClick = onResetZoom)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .padding(horizontal = 8.dp),
             ) {
                 Text(
                     text = if (scale <= 1.05f) {
@@ -482,7 +484,7 @@ private fun PlanZoomControls(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(enabled = scale < MaxZoom - 0.02f, role = Role.Button, onClick = onZoomIn),
             ) {
@@ -517,10 +519,16 @@ private fun SpotPlanCirclePin(
     val statusLabel = spot.status.label()
     val typeLabel = if (spot.type != SpotType.STANDARD) spot.type.label() else null
     val baseDescription = stringResource(R.string.plan_spot_content_description, spot.code, statusLabel.lowercase(PlanArLocale))
-    val description = remember(baseDescription, typeLabel) {
+    val blocked = !eligible && spot.status == SpotStatus.FREE && spot.type == SpotType.PRIORITY
+    val blockedLabel = stringResource(R.string.plan_spot_priority_only)
+    val selectedLabel = stringResource(R.string.plan_spot_selected)
+    // El lector dice tipo, estado, si es sólo con prioridad y si está elegido, igual que se ve.
+    val description = remember(baseDescription, typeLabel, blocked, selected) {
         buildString {
             append(baseDescription)
             if (typeLabel != null) append(", ").append(typeLabel)
+            if (blocked) append(", ").append(blockedLabel)
+            if (selected) append(", ").append(selectedLabel)
         }
     }
 
@@ -613,7 +621,7 @@ private fun SpotPlanCirclePin(
                     }
                 } else {
                     Modifier.clickable(
-                        enabled = spot.status == SpotStatus.FREE || selected,
+                        enabled = true,
                         role = Role.Button,
                         onClick = onClick,
                     )
@@ -691,14 +699,14 @@ fun SpotPlanPinMarker(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 3.dp, y = (-3).dp)
-                    .size(15.dp)
-                    .background(badge.backgroundColor, CircleShape)
-                    .border(1.dp, Color.White, CircleShape),
+                    .size(17.dp)
+                    .background(Color.White, CircleShape)
+                    .border(1.5.dp, badge.backgroundColor, CircleShape),
             ) {
                 Icon(
                     imageVector = badge.icon,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = badge.backgroundColor,
                     modifier = Modifier.size(10.dp),
                 )
             }
@@ -711,10 +719,11 @@ private data class SpotTypeBadgeStyle(
     val icon: ImageVector,
 )
 
-private val AccessibleBadgeColor = Color(0xFF0288D1)
-private val BlockedBadgeColor = Color(0xFF607D8B)
-private val ElectricBadgeColor = Color(0xFFFFA000)
-private val MotorcycleBadgeColor = Color(0xFF7B1FA2)
+// Las insignias del tipo van en blanco con el ícono y el borde oscuros: contraste de 4,5:1 o más.
+private val AccessibleBadgeColor = Color(0xFF0E3B91)
+private val BlockedBadgeColor = Color(0xFF475266)
+private val ElectricBadgeColor = Color(0xFF6B4500)
+private val MotorcycleBadgeColor = Color(0xFF4A148C)
 
 private fun SpotType.planBadgeStyle(dimmed: Boolean = false): SpotTypeBadgeStyle? = when (this) {
     SpotType.STANDARD -> null

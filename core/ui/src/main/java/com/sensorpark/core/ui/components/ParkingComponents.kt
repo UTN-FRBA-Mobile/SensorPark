@@ -77,6 +77,7 @@ fun formatDistance(meters: Double): String =
 
 /** El color de la disponibilidad: verde si hay, ámbar si queda un cuarto o menos, rojo si está completo. */
 fun availabilityColor(free: Int, capacity: Int, colors: SensorParkColors): StatusColor = when {
+    capacity <= 0 -> colors.warning
     free <= 0 -> colors.negative
     free * 4 <= capacity -> colors.warning
     else -> colors.positive
@@ -103,6 +104,8 @@ fun AvailabilityBadge(free: Int, capacity: Int, modifier: Modifier = Modifier, s
             }
             Text(
                 text = when {
+                    // Sin lugares cargados no está "completo": todavía no tiene lugares.
+                    capacity <= 0 -> stringResource(R.string.availability_no_spots)
                     free <= 0 -> stringResource(R.string.availability_full)
                     spotType == SpotType.PRIORITY -> stringResource(R.string.availability_free_priority, free, capacity)
                     spotType == SpotType.MOTORCYCLE -> stringResource(R.string.availability_free_motorcycle, free, capacity)
