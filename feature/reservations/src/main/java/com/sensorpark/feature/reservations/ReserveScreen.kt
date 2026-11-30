@@ -359,12 +359,25 @@ private fun Summary(state: ReserveState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = stringResource(R.string.reserve_estimated_amount, formatAmount(state.estimatedAmount)),
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(96.dp),
-        )
+        // Etiqueta chica arriba y el monto grande abajo: antes "Tarifa estimada: $2.500" se partía
+        // en tres renglones por el ancho fijo.
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            Text(
+                text = stringResource(R.string.reserve_estimated_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                text = formatAmount(state.estimatedAmount),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
     }
 }
 

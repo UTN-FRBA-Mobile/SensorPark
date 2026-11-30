@@ -17,7 +17,7 @@
     <string name="reserve_time_label">Llegada</string>
     <string name="reserve_tolerance_hint">Tenés %1$d minutos de tolerancia para llegar.</string>
     <string name="reserve_free_now_hint">Libres ahora de ese tipo. La disponibilidad de tu franja la confirma el servidor al reservar.</string>
-    <string name="reserve_estimated_amount">Tarifa estimada: %1$s</string>
+    <string name="reserve_estimated_label">Tarifa estimada</string>
     <string name="reserve_confirm">Confirmar reserva</string>
     <string name="reserve_working">Reservando…</string>
     <string name="reserve_dismiss">Entendido</string>

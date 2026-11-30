@@ -70,7 +70,7 @@ class ReservationScreensUiTest {
 
         // Elegir dos horas cambia la tarifa estimada.
         compose.onNodeWithText("2 h").performScrollTo().performClick()
-        compose.onNodeWithText("Tarifa estimada: $2.400").assertExists()
+        compose.onNodeWithText("$2.400").assertExists()
 
         // Confirmar lleva al resumen con el lugar asignado y la tolerancia. El botón está al final
         // del formulario, así que hay que bajar hasta él: un click fuera de la pantalla no hace nada.
