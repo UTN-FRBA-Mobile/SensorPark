@@ -57,6 +57,7 @@
     <string name="my_reservations_check_in_opens">El check-in se habilita a las %1$s.</string>
     <string name="my_reservations_time_left">Te quedan %1$s de la franja reservada</string>
     <string name="my_reservations_check_in">Hacer check-in</string>
+    <string name="my_reservations_number">Reserva #%1$s</string>
     <string name="my_reservations_check_out">Ver mi estadía</string>
     <string name="my_reservations_cancel">Cancelar reserva</string>
     <string name="my_reservations_cancel_title">¿Cancelar la reserva?</string>

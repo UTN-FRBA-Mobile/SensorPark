@@ -202,7 +202,10 @@ fun MyReservationsScreen(
             }
 
             if (state.history.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                // La línea separa del bloque de arriba; si no hay nada arriba, sobra.
+                if (state.active != null || state.upcoming.isNotEmpty() || state.waitlist.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
                 SectionHeader(stringResource(R.string.my_reservations_history))
                 state.history.forEach { card ->
                     val isHighlighted = card.reservation.id == reservationId
@@ -398,18 +401,27 @@ private fun Modifier.trackHighlightOffset(highlighted: Boolean, onOffset: (Int) 
 @Composable
 private fun Header(card: ReservationCard, highlighted: Boolean) {
     val reservation = card.reservation
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    // El número va pegado al nombre, en un bloque propio, sin el espacio que separa las otras filas.
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = card.parkingLotName,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
+            ReservationStatusBadge(reservation.status)
+        }
+        // Para distinguir dos reservas del mismo estacionamiento: un número corto sacado del id.
         Text(
-            text = card.parkingLotName,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            text = stringResource(R.string.my_reservations_number, card.number),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ReservationStatusBadge(reservation.status)
     }
     Text(
         text = stringResource(

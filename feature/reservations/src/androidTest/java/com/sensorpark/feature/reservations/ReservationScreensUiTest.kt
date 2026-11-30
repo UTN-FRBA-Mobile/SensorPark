@@ -164,7 +164,7 @@ class ReservationScreensUiTest {
     }
 
     @Test
-    fun pasadaLaToleranciaDeshabilitaCheckInYCancelacion() {
+    fun pasadaLaToleranciaBajaAlHistorialComoVencida() {
         reservations.emit(listOf(Samples.reservation()))
         val lateVm = MyReservationsViewModel(
             reservations = reservations,
@@ -181,9 +181,11 @@ class ReservationScreensUiTest {
         }
         compose.settle()
 
-        compose.onNodeWithText("Se pasó la tolerancia: la reserva venció").assertExists()
-        compose.onNodeWithText("Hacer check-in").assertIsNotEnabled()
-        compose.onNodeWithText("Cancelar reserva").assertIsNotEnabled()
+        // Ya no queda arriba con los botones apagados: está en el historial, vencida.
+        compose.onNodeWithText("Historial").assertExists()
+        compose.onNodeWithText("Vencida").assertExists()
+        compose.onNodeWithText("Hacer check-in").assertDoesNotExist()
+        compose.onNodeWithText("Cancelar reserva").assertDoesNotExist()
     }
 
     private fun myReservationsViewModel() = MyReservationsViewModel(
