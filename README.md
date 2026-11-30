@@ -52,8 +52,22 @@ Así se presentaría SensorPark en Google Play.
 
 ## Capturas
 
-<!-- Reemplazar por las capturas de pantalla cuando estén listas -->
-_Capturas pendientes de incorporación._
+Tomadas en un emulador con los datos de prueba.
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/capturas/01-buscar-mapa.png" alt="Estacionamientos cercanos en el mapa" width="200"><br><sub>Estacionamientos cercanos en el mapa</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/02-buscar-lista.png" alt="Lista con filtros y horario" width="200"><br><sub>Lista con filtros y horario</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/03-detalle.png" alt="Detalle con la ocupación en vivo" width="200"><br><sub>Detalle con la ocupación en vivo</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/04-elegir-lugar.png" alt="Elegir el lugar en el plano" width="200"><br><sub>Elegir el lugar en el plano</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/capturas/05-reservar.png" alt="Reservar: hora, duración y tarifa" width="200"><br><sub>Reservar: hora, duración y tarifa</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/06-mis-reservas.png" alt="Mis reservas con la cuenta regresiva" width="200"><br><sub>Mis reservas con la cuenta regresiva</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/07-estadia.png" alt="Estadía después del check-in" width="200"><br><sub>Estadía después del check-in</sub></td>
+    <td align="center" width="25%"><img src="docs/capturas/08-panel-encargado.png" alt="Panel del encargado del estacionamiento" width="200"><br><sub>Panel del encargado del estacionamiento</sub></td>
+  </tr>
+</table>
 
 ## Alcance
 
