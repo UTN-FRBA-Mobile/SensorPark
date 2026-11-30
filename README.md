@@ -7,6 +7,110 @@ cada cochera la informa un sensor, que en este proyecto se simula por software.
 Kotlin · Jetpack Compose · Material 3 · Hilt · Navigation Compose · Firebase (Auth, Firestore,
 Cloud Functions, FCM) · Google Maps.
 
+## En la tienda
+
+Así se presentaría SensorPark en Google Play.
+
+**Nombre:** SensorPark: estacioná sin vueltas
+
+**Descripción corta:** Mirá en vivo qué lugares están libres, reservá el tuyo y llegá sin dar vueltas.
+
+**Descripción completa:**
+
+> ¿Cansado de dar vueltas buscando dónde estacionar? SensorPark te muestra en tiempo real qué
+> lugares están libres en los estacionamientos cerca tuyo, gracias a sensores en cada cochera.
+>
+> **Encontrá lugar antes de salir**
+> - Estacionamientos cercanos en el mapa o en una lista ordenada por distancia.
+> - Filtrá por lugares libres, por tipo de lugar (común, moto, carga eléctrica o preferencial) y
+>   por tus favoritos.
+> - Mirá el plano del estacionamiento: cada lugar cambia de color en el momento en que se ocupa o
+>   se libera.
+>
+> **Reservá en segundos**
+> - Tocá un lugar libre en el plano, elegí a qué hora llegás y por cuánto tiempo: de 15 minutos a
+>   8 horas.
+> - Seguí tus reservas con su cuenta regresiva y cancelá cuando quieras.
+> - ¿Está todo lleno? Anotate en la lista de espera y te avisamos apenas se libere un lugar.
+>
+> **Llegá tranquilo**
+> - Con "Cómo llegar" abrís la ruta en Google Maps.
+> - Te avisamos antes de la hora de llegada, cuando entrás al estacionamiento y si tu reserva está
+>   por vencer o por terminar.
+> - Hacé check-in al llegar y check-out al irte, con el tiempo de estadía y el importe.
+>
+> **Pensado para todos**
+> - Lugares preferenciales para personas embarazadas o con movilidad reducida.
+> - Tus favoritos y tu historial se ven aunque no tengas conexión.
+> - Elegí qué avisos querés recibir.
+>
+> **¿Administrás un estacionamiento?**
+> Registrate como administrador y cargá tu estacionamiento: horario, tarifa, tolerancia y lugares
+> por tipo. Subí el plano, ubicá cada lugar sobre él y seguí la ocupación del día en vivo.
+
+**Categoría:** Mapas y navegación.
+
+## Capturas
+
+<!-- Las capturas se suman después del ajuste de UX/UI. Van en docs/capturas/, en PNG, tomadas
+     del build de main con los datos semilla. -->
+
+Se suman después del ajuste final de la interfaz.
+
+## Alcance
+
+La versión que se entrega es una app Android para conductores, con un modo administrador de
+estacionamiento y un backend en Firebase. Los sensores se simulan por software, con permiso de la
+cátedra. Cada usuario elige su rol al registrarse: conductor o administrador de estacionamiento. Un
+tercer rol, `ADMIN`, existe sólo para desarrollo y pruebas.
+
+### Casos de uso
+
+| ID | Caso de uso | Prioridad | Qué incluye | Estado |
+|---|---|---|---|---|
+| CU-01 | Registrarse e iniciar sesión | Alta | Email y contraseña, con rol y categoría de prioridad opcional | Hecho |
+| CU-02 | Buscar estacionamientos cercanos | Alta | Mapa y lista por GPS, a menos de 2 km, ordenados por distancia y con filtros | Hecho |
+| CU-03 | Ver disponibilidad en tiempo real | Alta | Plano del estacionamiento y contadores que cambian solos | Hecho |
+| CU-04 | Reservar un lugar | Alta | Por tipo o tocando el plano, con hora de llegada y duración fija | Hecho |
+| CU-05 | Unirse a la lista de espera | Media | Fila por categoría y hora de pedido, con 5 minutos para aceptar la oferta | Hecho |
+| CU-06 | Hacer check-in | Alta | Valida la ubicación y la ventana horaria, y reasigna si el lugar figura ocupado | Hecho |
+| CU-07 | Recibir notificaciones | Alta | Push y avisos locales, con interruptor por tipo y enlaces a la pantalla justa | Hecho |
+| CU-08 | Hacer check-out | Alta | Cierra la estadía, muestra duración e importe informativo y libera el lugar | Hecho |
+| CU-09 | Cancelar o modificar una reserva | Media | Cancelar. Para modificar, se cancela y se reserva de nuevo | Hecho, con ese ajuste |
+| CU-10 | Consultar historial y favoritos sin conexión | Baja | Se ve lo guardado en el teléfono, con aviso de que los datos pueden estar viejos | Hecho |
+| CU-11 | Configurar estacionamiento, capacidad y prioridades | Alta | Alta de estacionamientos y lugares, horario, tolerancia, radio, tarifa, plano con los lugares ubicados y ocupación del día | Hecho |
+| CU-12 | Simular eventos de sensores | Alta | Cloud Function con 6 escenarios (normal, hora pico, evento, sensor con fallas, incidente y demo), que se maneja desde Cuenta > Diagnóstico o desde la consola de Firebase | Hecho |
+| CU-13 | Confirmar ocupación de cochera reservada | Alta | El sensor detecta el auto y un push interactivo permite confirmar el check-in | Pendiente |
+| CU-14 | Iniciar navegación hasta el estacionamiento | Alta | Cómo llegar abre Google Maps con la ruta | Hecho |
+
+Las reglas de reserva (duraciones, tolerancia, límites y lista de espera) están en
+[docs/reservation-rules.md](docs/reservation-rules.md).
+
+### Qué cambió respecto de la propuesta inicial
+
+| La propuesta decía | Cómo quedó |
+|---|---|
+| Backend en Ktor con PostgreSQL, API REST y WebSocket | Firebase: Authentication, Firestore con listeners y Cloud Functions. La interfaz está en [docs/contract.md](docs/contract.md) |
+| Login propio con tokens | Firebase Authentication, con el rol como custom claim |
+| Cupos por categoría para cada fecha | Lugares preferenciales por categoría (embarazo y movilidad reducida) y lista de espera con prioridad |
+| Español e inglés | Sólo español, con formato argentino |
+| Room como fuente de todos los datos | Caché de Firestore, y Room para favoritos, historial y geocercas |
+| QR de respaldo y búsqueda por dirección, como opcionales | No se hicieron |
+
+### Fuera de alcance
+
+- Pagos y facturación: la tarifa y el importe son sólo informativos.
+- Sensores físicos y barreras de acceso.
+- Versión iOS y versión web.
+- Navegación giro a giro dentro de la app: se delega en Google Maps.
+- Reconocimiento de patentes por cámara.
+
+### Requisitos
+
+- Android 8.0 o superior (API 26), con Google Play Services.
+- Usa tres APIs específicas del sistema: geolocalización, geocercas y push. Pide los permisos de
+  ubicación y de notificaciones. Sin ubicación, la búsqueda sigue funcionando desde un punto fijo.
+
 ## Cómo correrlo por primera vez
 
 Necesitás Android Studio con soporte para AGP 9.2 y el SDK de Android 36.1 (lo ofrece instalar al
