@@ -69,10 +69,19 @@ describe("mensajes", () => {
     });
   });
 
-  test("los avisos sobre una reserva empiezan con `reservation`, y la oferta de la lista de espera no", () => {
+  test("los avisos sobre una reserva empiezan con `reservation`; la oferta y el de llegada no", () => {
+    const others = ["waitlist_offer", "arrival_sensor_detected"];
     for (const type of Object.keys(notifications.NOTICES)) {
-      assert.equal(type.startsWith("reservation"), type !== "waitlist_offer", type);
+      assert.equal(type.startsWith("reservation"), !others.includes(type), type);
     }
+  });
+
+  test("el sensor que detecta un auto en el lugar reservado avisa como llegada", () => {
+    const message = messageFor("arrival_sensor_detected", "r1", { spotCode: "03" });
+    assert.equal(message.title, "Detectamos un auto en tu lugar");
+    assert.equal(message.body,
+      "El sensor del lugar 03 detectó un auto. Si sos vos, confirmá tu llegada; si no, te buscamos otro lugar.");
+    assert.equal(notifications.NOTICES.arrival_sensor_detected.appType, "ARRIVAL");
   });
 
   test("la oferta de la lista de espera dice dónde, la franja y cuánto tiempo hay para aceptarla", () => {

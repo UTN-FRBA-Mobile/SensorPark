@@ -5,6 +5,7 @@ import com.sensorpark.data.firebase.DeviceRepositoryFirebase
 import com.sensorpark.data.firebase.ParkingLotAdminRepositoryFirebase
 import com.sensorpark.data.firebase.ParkingLotRepositoryFirebase
 import com.sensorpark.data.firebase.ReservationRepositoryFirebase
+import com.sensorpark.data.firebase.SensorRepositoryFirebase
 import com.sensorpark.data.firebase.SpotAvailabilityRepositoryFirebase
 import com.sensorpark.data.firebase.UserRepositoryFirebase
 import com.sensorpark.data.geofence.GeofenceRepositoryPlayServices
@@ -31,6 +32,7 @@ import com.sensorpark.domain.repository.ParkingLotAdminRepository
 import com.sensorpark.domain.repository.ParkingLotRepository
 import com.sensorpark.domain.repository.ReminderScheduler
 import com.sensorpark.domain.repository.ReservationRepository
+import com.sensorpark.domain.repository.SensorRepository
 import com.sensorpark.domain.repository.SpotAvailabilityRepository
 import com.sensorpark.domain.repository.StayHistoryRepository
 import com.sensorpark.domain.repository.UserRepository
@@ -66,6 +68,10 @@ abstract class RepositoriesModule {
     @Binds
     @Singleton
     abstract fun spotAvailabilityRepository(impl: SpotAvailabilityRepositoryFirebase): SpotAvailabilityRepository
+
+    @Binds
+    @Singleton
+    abstract fun sensorRepository(impl: SensorRepositoryFirebase): SensorRepository
 
     @Binds
     @Singleton

@@ -116,11 +116,11 @@ class CheckInScreenUiTest {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Tu lugar figura ocupado").assertExists()
-        compose.onNodeWithText("Pedir otro lugar").assertExists()
+        compose.onNodeWithText("El sensor detectó un auto en tu lugar").assertExists()
+        compose.onNodeWithText("No soy yo: pedir otro lugar").assertExists()
         compose.screenshot("10-lugar-ocupado")
 
-        compose.onNodeWithText("Pedir otro lugar").performScrollTo().performClick()
+        compose.onNodeWithText("No soy yo: pedir otro lugar").performScrollTo().performClick()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
 

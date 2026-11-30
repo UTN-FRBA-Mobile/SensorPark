@@ -148,7 +148,8 @@ function planTick({ scenario, spots, random, nowMs, startedAtMs = null }) {
     }
   });
 
-  // Incidencia: un auto ajeno ocupa un lugar reservado (el caso alternativo de CU-06).
+  // Incidencia: un auto ajeno ocupa un lugar reservado (el caso alternativo de CU-06). Como con
+  // cualquier auto en un lugar reservado, notifySensorDetection le pregunta al conductor si es él.
   if (scenario === "INCIDENT" && random() < INCIDENT_PROBABILITY) {
     const [reserved] = shuffled(spots.filter((s) => s.status === "RESERVED" && !s.inUseBy), random);
     if (reserved) {

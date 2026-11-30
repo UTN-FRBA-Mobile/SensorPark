@@ -49,6 +49,7 @@ import com.sensorpark.app.ui.alerts.AlertsHost
 import com.sensorpark.app.ui.diagnostics.DiagnosticsScreen
 import com.sensorpark.app.ui.login.LoginScreen
 import com.sensorpark.app.ui.login.SignUpScreen
+import com.sensorpark.app.ui.sensors.SensorConsoleScreen
 import com.sensorpark.domain.model.Role
 import com.sensorpark.domain.model.SessionState
 import com.sensorpark.domain.model.SpotType
@@ -370,10 +371,14 @@ private fun NavGraphBuilder.accountTab(nav: NavHostController, state: SessionSta
                 state = state,
                 onSignOut = onSignOut,
                 onOpenDiagnostics = { nav.navigate(Route.Diagnostics.pattern) },
+                onOpenSensors = { nav.navigate(Route.SensorConsole.pattern) },
             )
         }
         composable(Route.Diagnostics.pattern) {
             DiagnosticsScreen()
+        }
+        composable(Route.SensorConsole.pattern) {
+            SensorConsoleScreen()
         }
     }
 }

@@ -115,6 +115,13 @@ const admin = require("./admin");
 exports.setSpotService = admin.setSpotService;
 exports.deleteSpot = admin.deleteSpot;
 
+// Eventos de sensor (CU-13, ver sensorEvents.js): la herramienta del ADMIN para sensar un lugar y el
+// aviso al conductor cuando detectan un auto en su lugar reservado, venga del simulador o de esa
+// herramienta.
+const sensorEvents = require("./sensorEvents");
+exports.reportSensorEvent = sensorEvents.reportSensorEvent;
+exports.notifySensorDetection = sensorEvents.notifySensorDetection;
+
 // Confirma al conductor que su reserva quedó registrada. Le llega también a sus otros dispositivos.
 exports.notifyReservationCreated = onDocumentCreated("reservations/{reservationId}", async (event) => {
   const reservation = event.data.data();
