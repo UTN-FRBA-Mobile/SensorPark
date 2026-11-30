@@ -131,7 +131,7 @@ las functions de T22, que verifican que no haya reservas activas.
 | `checkedInAt`, `checkedOutAt` | Timestamp | |
 | `stayMinutes`, `amount` | number | Estadía real e importe informativo, al hacer check-out. |
 | `fromWaitlist` | string | Si salió de aceptar una oferta: el id de la entrada. |
-| `notices` | map | Qué avisos de la hora ya se mandaron (`expiring`, `ending`, `longStay`). |
+| `notices` | map | Qué avisos ya se mandaron: los de la hora (`expiring`, `ending`, `longStay`) y el del sensor (`sensorDetected`). |
 | `createdAt` | Timestamp | |
 
 Las escriben sólo las functions. Las leen su dueño, el administrador del estacionamiento y el
@@ -181,7 +181,9 @@ Escenario del simulador de sensores (`scenario`, `intervalSeconds`, `paused`, `s
 
 ## Evento del sensor
 
-Lo que escribe un sensor (en este proyecto, el simulador de T09) en el documento del lugar:
+Lo que escribe un sensor en el documento del lugar. En este proyecto llega por dos caminos: el
+simulador de T09 y la herramienta Sensores del ADMIN (`reportSensorEvent`), que informa un lugar
+puntual:
 
 ```json
 { "status": "OCCUPIED", "updatedAt": "2026-10-20T14:31:05-03:00" }
@@ -189,6 +191,10 @@ Lo que escribe un sensor (en este proyecto, el simulador de T09) en el documento
 
 Es mínimo a propósito: un sensor sólo sabe si hay un auto o no. El tiempo real no necesita un
 mensaje aparte: la app escucha el documento del lugar y recibe el cambio.
+
+Cuando un lugar pasa a `OCCUPIED` sin check-in (sin `inUseBy`) y tiene una reserva confirmada en su
+ventana de llegada, el backend no sabe si el auto es del conductor o de otro: le manda el aviso
+`arrival_sensor_detected` (CU-13), que abre el check-in. Ahí confirma que llegó o pide otro lugar.
 
 ## Cloud Functions invocables
 
@@ -210,7 +216,8 @@ invocables, y los rechazos de negocio llevan además un `reason` en `details`:
 Los `reason` son los de `ReservationRejection` en el dominio: `INVALID_DURATION`, `IN_THE_PAST`,
 `TOO_FAR_AHEAD`, `OUTSIDE_SCHEDULE`, `CATEGORY_REQUIRED`, `LIMIT_REACHED`, `NO_SPOTS`,
 `CANCEL_NOT_ALLOWED`, `TOO_EARLY`, `EXPIRED`, `TOO_FAR`, `INVALID_STATUS`, `ALREADY_IN_WAITLIST`,
-`SPOT_NOT_TAKEN`, `NO_OFFER`, `OFFER_EXPIRED` y `SPOT_HAS_RESERVATION`.
+`SPOT_NOT_TAKEN`, `NO_OFFER`, `OFFER_EXPIRED` y `SPOT_HAS_RESERVATION`. Los de `reportSensorEvent`
+son los de `SensorEventRejection`: `OUT_OF_SERVICE` e `IN_USE`.
 
 | Function | Datos | Respuesta | Rechazos |
 | --- | --- | --- | --- |
@@ -228,6 +235,7 @@ Los `reason` son los de `ReservationRejection` en el dominio: `INVALID_DURATION`
 | `assignRole` (ADMIN) | `{ uid, role }` | `{ uid, role }` | |
 | `loadSeed` (ADMIN) | `{}` | `{ parkingLots, spots }` | |
 | `sendTestPush` | `{}` | `{ sent }`: a cuántos teléfonos salió | |
+| `reportSensorEvent` (ADMIN) | `{ parkingLotId, spotId, carDetected }` | `{ status, changed }`: cómo quedó el lugar | `OUT_OF_SERVICE`, `IN_USE` |
 
 Ejemplo de `createReservation`:
 
@@ -250,6 +258,7 @@ Ejemplo de `createReservation`:
 | `notifyReservationCreated` | alta de una reserva | Avisa a los otros teléfonos del usuario. |
 | `claimDevice` | alta de un dispositivo | Saca ese teléfono de la cuenta anterior. |
 | `simulateSensors` | cada minuto | El simulador de sensores (T09). |
+| `notifySensorDetection` | un lugar pasa a `OCCUPIED` sin check-in | Si tiene una reserva por llegar, le pregunta al conductor si es su auto (CU-13). |
 
 ## Avisos
 
@@ -267,6 +276,7 @@ todos texto. El `type` decide el canal, el interruptor de Cuenta y a dónde llev
 | Franja por terminar | El backend | `reservation_ending` | la reserva |
 | Estadía prolongada | El backend | `reservation_long_stay` | la reserva |
 | Se liberó un lugar | El backend (y la app, con la app abierta) | `waitlist_offer` | `sensorpark://waitlist-offer/{id}` |
+| El sensor detectó un auto en el lugar reservado | El backend | `arrival_sensor_detected` | `sensorpark://check-in/{id}` |
 
 Un aviso con la misma clave (`type` + `id`) reemplaza al anterior en vez de sumarse, así el de la
 app y el del backend no se ven dos veces.

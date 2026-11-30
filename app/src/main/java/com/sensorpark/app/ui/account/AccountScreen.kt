@@ -57,6 +57,7 @@ fun AccountScreen(
     state: SessionState.SignedIn,
     onSignOut: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenSensors: () -> Unit,
     vm: AccountViewModel = hiltViewModel(),
 ) {
     val category by vm.category.collectAsStateWithLifecycle()
@@ -155,6 +156,20 @@ fun AccountScreen(
                         text = stringResource(R.string.account_diagnostics),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
+                }
+                // Informar a mano lo que detecta un sensor: el backend sólo se lo acepta a un ADMIN.
+                if (state.role == Role.ADMIN) {
+                    OutlinedButton(
+                        onClick = onOpenSensors,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.account_sensors),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                 }
             }
         }

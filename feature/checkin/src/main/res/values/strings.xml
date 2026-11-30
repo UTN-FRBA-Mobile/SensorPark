@@ -17,9 +17,9 @@
     <string name="check_in_done_title">Estás estacionado</string>
     <string name="check_in_spot_confirmed">Lugar confirmado por el sensor.</string>
     <string name="check_in_spot_waiting">Esperando que el sensor confirme el lugar…</string>
-    <string name="check_in_spot_taken_title">Tu lugar figura ocupado</string>
-    <string name="check_in_spot_taken_body">El sensor marca tu lugar como ocupado por otro auto. Podemos buscarte otro lugar del mismo tipo.</string>
-    <string name="check_in_request_another_spot">Pedir otro lugar</string>
+    <string name="check_in_spot_taken_title">El sensor detectó un auto en tu lugar</string>
+    <string name="check_in_spot_taken_body">Si sos vos, confirmá abajo que llegaste. Si es otro auto, te buscamos otro lugar del mismo tipo.</string>
+    <string name="check_in_request_another_spot">No soy yo: pedir otro lugar</string>
     <string name="check_in_spot_reassigned">Listo, te asignamos otro lugar. Fijate arriba cuál te tocó.</string>
     <string name="check_in_no_other_spot">No queda ningún otro lugar de ese tipo. Avisá en la entrada del estacionamiento.</string>
 

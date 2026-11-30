@@ -16,9 +16,11 @@ const PUSH_TTL_MS = 10 * MINUTE;
 
 // Tipos de aviso de la app (`NotificationType` en domain): cada uno es un canal de Android y un
 // interruptor en Cuenta. La app copia los que el usuario apagó a `users/{uid}.notificationsDisabled`
-// (T16), y elige el canal por el prefijo del `type` de la push: `reservation...` o `waitlist...`.
+// (T16), y elige el canal por el prefijo del `type` de la push: `reservation...`, `arrival...` o
+// `waitlist...`.
 const NOTIFICATION_TYPES = {
   RESERVATION: "RESERVATION",
+  ARRIVAL: "ARRIVAL",
   WAITLIST: "WAITLIST",
 };
 
@@ -64,6 +66,16 @@ const NOTICES = {
     title: () => "Tu franja terminó",
     body: (r) => `Tu estadía en el lugar ${r.spotCode} terminaba a las ${localTime(r.endsAt)}. ` +
       "Hacé check-out cuando te vayas para liberarlo.",
+  },
+  // Un sensor detectó un auto en el lugar de una reserva sin check-in (CU-13, sensorEvents.js). Es
+  // un aviso de llegada: el toque abre el check-in, donde el conductor confirma que es él o pide
+  // otro lugar. `id` es el id de la reserva.
+  arrival_sensor_detected: {
+    appType: NOTIFICATION_TYPES.ARRIVAL,
+    notice: "sensorDetected",
+    title: () => "Detectamos un auto en tu lugar",
+    body: (r) => `El sensor del lugar ${r.spotCode} detectó un auto. Si sos vos, confirmá tu llegada; ` +
+      "si no, te buscamos otro lugar.",
   },
   // Lo dispara la lista de espera (reconcileWaitlist) cuando se libera un lugar; `id` es la entrada
   // de la lista y el toque abre la oferta. Recibe { lotName, spotCode, arrivesAt, endsAt }.

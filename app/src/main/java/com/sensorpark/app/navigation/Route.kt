@@ -64,6 +64,9 @@ sealed class Route(val pattern: String) {
     data object Account : Route("account")
     data object Diagnostics : Route("diagnostics")
 
+    /** Sensores a mano, sólo para ADMIN (CU-13). */
+    data object SensorConsole : Route("sensor-console")
+
     companion object {
         const val ARG_PARKING_LOT_ID = "parkingLotId"
         const val ARG_SPOT_ID = "spotId"

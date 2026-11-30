@@ -59,4 +59,26 @@
     <string name="permissions_later">Ahora no</string>
     <string name="account_dev_tools">Herramientas de desarrollo</string>
     <string name="account_diagnostics">Diagnóstico de configuración</string>
+    <string name="account_sensors">Sensores</string>
+
+    <!-- Sensores: herramienta del ADMIN para informar a mano lo que detecta el sensor de un lugar (CU-13). -->
+    <string name="sensors_title">Sensores</string>
+    <string name="sensors_intro">Elegí un estacionamiento y un lugar, y marcá qué detectó su sensor. El sistema reacciona igual que con el simulador: si el lugar tenía una reserva por llegar, se le avisa al conductor para que confirme su llegada.</string>
+    <string name="sensors_spot">Lugar %1$s</string>
+    <string name="sensors_car_arrives">Llega un auto</string>
+    <string name="sensors_car_leaves">Se va el auto</string>
+    <string name="sensors_car_arrives_for">Llega un auto al lugar %1$s</string>
+    <string name="sensors_car_leaves_for">Se va el auto del lugar %1$s</string>
+    <string name="sensors_report_arrived">Lugar %1$s: el sensor detectó un auto y ahora figura %2$s.</string>
+    <string name="sensors_report_left">Lugar %1$s: el auto se fue y ahora figura %2$s.</string>
+    <string name="sensors_report_unchanged">Lugar %1$s: sin cambios, ya figuraba %2$s.</string>
+    <string name="sensors_report_out_of_service">Lugar %1$s: está fuera de servicio, su sensor no informa.</string>
+    <string name="sensors_report_in_use">Lugar %1$s: tiene una reserva con check-in. Se libera cuando el conductor hace el check-out.</string>
+    <string name="sensors_error_permission">Sólo una cuenta ADMIN puede simular un sensor.</string>
+    <string name="sensors_error_no_connection">Sin conexión. Probá de nuevo en un momento.</string>
+    <string name="sensors_error_unknown">No se pudo informar el evento. Probá de nuevo.</string>
+    <string name="sensors_lots_failure">No pudimos leer los estacionamientos.</string>
+    <string name="sensors_no_lots">No hay estacionamientos cargados.</string>
+    <string name="sensors_spots_failure">No pudimos leer los lugares de este estacionamiento.</string>
+    <string name="sensors_no_spots">Este estacionamiento todavía no tiene lugares.</string>
 </resources>
