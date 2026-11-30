@@ -1,5 +1,9 @@
 package com.sensorpark.app.ui.diagnostics
 
+import com.sensorpark.domain.model.SpotType
+import com.sensorpark.core.ui.components.label
+import com.sensorpark.core.ui.components.formatDistance
+import com.sensorpark.core.ui.components.message
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -202,19 +206,21 @@ private fun ParkingLots(result: DataResult<List<NearbyParkingLot>>?) {
     Text("Estacionamientos en vivo", style = MaterialTheme.typography.titleSmall)
     when (result) {
         null -> Text("Cargando…", style = MaterialTheme.typography.bodySmall)
-        is DataResult.Failure -> Text("Error: ${result.reason}", color = MaterialTheme.colorScheme.error)
+        is DataResult.Failure -> Text(result.reason.message(), color = MaterialTheme.colorScheme.error)
         is DataResult.Success -> {
             if (result.value.isEmpty()) {
                 Text("No hay estacionamientos: ¿se cargó la semilla?", style = MaterialTheme.typography.bodySmall)
             }
+            // Los tipos con su nombre en español ("Moto", no MOTORCYCLE).
+            val typeLabels = SpotType.entries.associateWith { it.label() }
             result.value.forEach { (lot, distance) ->
                 Column {
                     Text(
-                        "${lot.name}: ${lot.freeSpots}/${lot.capacity} libres · a ${(distance / 100).toInt() / 10.0} km",
+                        "${lot.name}: ${lot.freeSpots}/${lot.capacity} libres · a ${formatDistance(distance)}",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
-                        lot.freeSpotsByType.entries.joinToString(" · ") { (type, free) -> "$type $free/${lot.capacityOf(type)}" },
+                        lot.freeSpotsByType.entries.joinToString(" · ") { (type, free) -> "${typeLabels[type]} $free/${lot.capacityOf(type)}" },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

@@ -1,5 +1,8 @@
 package com.sensorpark.feature.map
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.luminance
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.sensorpark.core.ui.components.scheduleText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -120,11 +123,17 @@ internal fun ParkingLotMap(
     val selected = remember(lots, selectedId) { lots.firstOrNull { it.parkingLot.id == selectedId } }
 
     Box(modifier) {
+        // Con la app en oscuro, el mapa también: si no, queda un bloque blanco en medio de la pantalla.
+        val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val context = LocalContext.current
+        val mapStyle = remember(dark) {
+            if (dark) MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style_dark) else null
+        }
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = camera,
             // Sin permiso, isMyLocationEnabled lanza SecurityException.
-            properties = MapProperties(isMyLocationEnabled = myLocationEnabled),
+            properties = MapProperties(isMyLocationEnabled = myLocationEnabled, mapStyleOptions = mapStyle),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,
                 myLocationButtonEnabled = false,

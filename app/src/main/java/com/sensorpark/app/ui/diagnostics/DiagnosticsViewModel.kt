@@ -36,7 +36,7 @@ enum class SimulatorScenario(val label: String) {
     NORMAL("Normal"),
     RUSH_HOUR("Hora pico"),
     EVENT("Evento"),
-    FAULTY_SENSOR("Averias"),
+    FAULTY_SENSOR("Averías"),
     INCIDENT("Incidencia"),
 }
 
@@ -197,7 +197,7 @@ class DiagnosticsViewModel @Inject constructor(
                 val doc = db.collection(Collections.USERS).document(auth.currentUser!!.uid)
                 doc.set(mapOf("diagnosticsAt" to FieldValue.serverTimestamp()), SetOptions.merge()).await()
                 val saved = doc.get(Source.SERVER).await()
-                "Escritura y lectura en users/ a las ${saved.getTimestamp("diagnosticsAt")?.toDate()}"
+                "Escritura y lectura en users/ a las ${saved.getTimestamp("diagnosticsAt")?.toDate()?.toInstant()?.let(DIAGNOSTICS_TIME::format)}"
             }
         }
         viewModelScope.launch {
@@ -255,3 +255,7 @@ class DiagnosticsViewModel @Inject constructor(
         const val SEED = "Datos semilla"
     }
 }
+
+/** Hora argentina, como el resto de la app (antes salía "Mon Nov 30 …" en inglés). */
+private val DIAGNOSTICS_TIME: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm:ss").withZone(java.time.ZoneId.of("America/Argentina/Buenos_Aires"))

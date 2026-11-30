@@ -1,5 +1,7 @@
 package com.sensorpark.core.ui.components
 
+import com.sensorpark.core.ui.theme.PrimaryBlue
+import com.sensorpark.core.ui.theme.LightStatusColors
 import androidx.compose.material3.ripple
 import android.content.Context
 import android.graphics.Bitmap
@@ -647,15 +649,17 @@ fun SpotPlanPinMarker(
     modifier: Modifier = Modifier,
     eligible: Boolean = true,
 ) {
+    // Siempre los colores del tema claro: el marcador va encima de la imagen del plano, que es clara
+    // aunque la app esté en modo oscuro (con los oscuros, los ocupados quedaban casi negros).
     val statusColor = spotVisualColor(
         status = spot.status,
         type = spot.type,
-        colors = SensorParkTheme.colors,
+        colors = LightStatusColors,
         eligible = eligible,
     )
     val isBlockedPriority = !eligible && spot.status == SpotStatus.FREE && spot.type == SpotType.PRIORITY
     val borderStroke = if (selected) 3.dp else 2.dp
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else statusColor.content
+    val borderColor = if (selected) PrimaryBlue else statusColor.content
     val badge = spot.type.planBadgeStyle(dimmed = isBlockedPriority)
 
     Box(

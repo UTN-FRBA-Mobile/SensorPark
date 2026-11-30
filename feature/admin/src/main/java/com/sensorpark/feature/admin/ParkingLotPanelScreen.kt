@@ -165,6 +165,9 @@ private fun SpotsTab(vm: ParkingLotPanelViewModel) {
         LoadingContent()
         return
     }
+    // El rechazo (por ejemplo, borrar un lugar con reserva) va en un diálogo: como primer ítem de la
+    // lista quedaba arriba, fuera de la vista, si el lugar estaba más abajo.
+    (action.rejection?.message() ?: action.failure?.message())?.let { ProblemDialog(it, vm::dismissError) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -184,8 +187,6 @@ private fun SpotsTab(vm: ParkingLotPanelViewModel) {
                 )
             }
         }
-        action.rejection?.let { item { Problem(it.message(), vm::dismissError) } }
-        action.failure?.let { item { Problem(it.message(), vm::dismissError) } }
         if (current.isEmpty()) {
             item {
                 Text(stringResource(R.string.admin_spots_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -489,6 +490,16 @@ private fun TodayReservationRow(reservation: Reservation) {
             ReservationStatusBadge(reservation.status)
         }
     }
+}
+
+@Composable
+internal fun ProblemDialog(message: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.admin_problem_title)) },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.admin_dismiss)) } },
+    )
 }
 
 @Composable

@@ -112,4 +112,5 @@
     <string name="admin_plan_placed_empty">Todavía no marcaste ningún lugar en el plano.</string>
     <string name="admin_plan_save_positions">Guardar plano</string>
     <string name="admin_plan_positions_saved">Posiciones del plano guardadas.</string>
+    <string name="admin_problem_title">No se pudo hacer</string>
 </resources>

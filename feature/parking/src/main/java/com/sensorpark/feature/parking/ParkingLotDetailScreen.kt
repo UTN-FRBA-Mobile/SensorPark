@@ -606,7 +606,7 @@ private fun Occupancy(free: Int, capacity: Int) {
     val colors = SensorParkTheme.colors
     val taken = (capacity - free).coerceAtLeast(0)
     val freeColor = colors.freeSpot.container
-    val takenColor = colors.negative.content.copy(alpha = 0.35f)
+    val takenColor = colors.negative.content.copy(alpha = 0.6f)
     val description = stringResource(R.string.detail_occupancy_description, free, taken)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
