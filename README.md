@@ -52,10 +52,7 @@ Así se presentaría SensorPark en Google Play.
 
 ## Capturas
 
-<!-- Las capturas se suman después del ajuste de UX/UI. Van en docs/capturas/, en PNG, tomadas
-     del build de main con los datos semilla. -->
-
-Se suman después del ajuste final de la interfaz.
+pendiente
 
 ## Alcance
 
