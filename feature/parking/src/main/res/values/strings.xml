@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="detail_free_of_total">%1$d de %2$d lugares libres</string>
-    <string name="detail_occupancy_free">%1$d libres</string>
-    <string name="detail_occupancy_taken">%1$d ocupados o no disponibles</string>
+    <plurals name="detail_occupancy_free">
+        <item quantity="one">%1$d libre</item>
+        <item quantity="other">%1$d libres</item>
+    </plurals>
+    <plurals name="detail_occupancy_taken">
+        <item quantity="one">%1$d ocupado o no disponible</item>
+        <item quantity="other">%1$d ocupados o no disponibles</item>
+    </plurals>
     <string name="detail_occupancy_description">%1$d lugares libres y %2$d no disponibles</string>
     <string name="detail_schedule">Horario</string>
     <string name="detail_tolerance">Tolerancia de llegada</string>

@@ -1,5 +1,6 @@
 package com.sensorpark.core.ui.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,7 +130,7 @@ fun AvailabilityBadgeWithTotal(free: Int, capacity: Int, spotType: SpotType?, to
         AvailabilityBadge(free, capacity, spotType = spotType)
         if (spotType != null && totalFree > free) {
             Text(
-                text = stringResource(R.string.availability_total_free, totalFree),
+                text = pluralStringResource(R.plurals.availability_total_free, totalFree, totalFree),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 11.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 2.dp),

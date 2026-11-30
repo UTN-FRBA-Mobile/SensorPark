@@ -27,7 +27,10 @@
     <string name="reserve_alternative_shorter">Probá con %1$s, que es más corto.</string>
     <string name="reserve_alternative_another_time">Probá con otra hora de llegada.</string>
     <string name="reserve_alternative_another_lot">Buscá otro estacionamiento cerca desde la pestaña Buscar.</string>
-    <string name="reserve_alternative_nearest_lot">Probá en %1$s (a %2$s · %3$d libres).</string>
+    <plurals name="reserve_alternative_nearest_lot">
+        <item quantity="one">Probá en %1$s (a %2$s · %3$d libre).</item>
+        <item quantity="other">Probá en %1$s (a %2$s · %3$d libres).</item>
+    </plurals>
 
     <string name="reserve_done_title">¡Listo, reservaste!</string>
     <string name="reserve_done_spot">Lugar %1$s</string>

@@ -14,7 +14,10 @@
     <string name="availability_free">%1$d/%2$d libres</string>
     <string name="availability_free_priority">%1$d/%2$d pref.</string>
     <string name="availability_free_motorcycle">%1$d/%2$d motos</string>
-    <string name="availability_total_free">%1$d libres en total</string>
+    <plurals name="availability_total_free">
+        <item quantity="one">%1$d libre en total</item>
+        <item quantity="other">%1$d libres en total</item>
+    </plurals>
     <string name="availability_free_standard">%1$d/%2$d comunes</string>
     <string name="schedule_hours">Abre de %1$s a %2$s</string>
     <string name="schedule_always_open">Abierto las 24 horas</string>

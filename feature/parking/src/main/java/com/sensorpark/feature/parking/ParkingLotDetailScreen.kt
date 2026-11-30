@@ -1,5 +1,6 @@
 package com.sensorpark.feature.parking
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
@@ -623,8 +624,8 @@ private fun Occupancy(free: Int, capacity: Int) {
             if (taken > 0) Box(Modifier.weight(taken.toFloat()).fillMaxHeight().background(takenColor))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OccupancyKey(freeColor, stringResource(R.string.detail_occupancy_free, free))
-            OccupancyKey(takenColor, stringResource(R.string.detail_occupancy_taken, taken))
+            OccupancyKey(freeColor, pluralStringResource(R.plurals.detail_occupancy_free, free, free))
+            OccupancyKey(takenColor, pluralStringResource(R.plurals.detail_occupancy_taken, taken, taken))
         }
     }
 }

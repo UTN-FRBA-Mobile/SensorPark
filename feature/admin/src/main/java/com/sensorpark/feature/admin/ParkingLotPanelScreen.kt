@@ -1,5 +1,6 @@
 package com.sensorpark.feature.admin
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -527,7 +528,7 @@ private fun HourlyChart(hours: List<Int>) {
     val description = if (max == 0) {
         stringResource(R.string.admin_today_chart_empty)
     } else {
-        stringResource(R.string.admin_today_chart_peak, peak, max)
+        pluralStringResource(R.plurals.admin_today_chart_peak, max, peak, max)
     }
     val bar = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHighest

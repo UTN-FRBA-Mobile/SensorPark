@@ -1,5 +1,6 @@
 package com.sensorpark.feature.reservations
 
+import androidx.compose.ui.res.pluralStringResource
 import com.sensorpark.core.ui.components.scheduleText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -485,8 +486,9 @@ private fun Problem(
                         val free = alternative.parkingLot.freeSpotsOf(spotType)
                             .takeIf { it > 0 } ?: alternative.parkingLot.freeSpots
                         AlternativeButton(
-                            text = stringResource(
-                                R.string.reserve_alternative_nearest_lot,
+                            text = pluralStringResource(
+                                R.plurals.reserve_alternative_nearest_lot,
+                                free,
                                 alternative.parkingLot.name,
                                 formatDistance(alternative.distanceMeters),
                                 free,
