@@ -110,6 +110,7 @@ fun AvailabilityBadge(free: Int, capacity: Int, modifier: Modifier = Modifier, s
                     spotType == SpotType.PRIORITY -> stringResource(R.string.availability_free_priority, free, capacity)
                     spotType == SpotType.MOTORCYCLE -> stringResource(R.string.availability_free_motorcycle, free, capacity)
                     spotType == SpotType.EV_CHARGING -> stringResource(R.string.availability_free_ev, free, capacity)
+                    spotType == SpotType.STANDARD -> stringResource(R.string.availability_free_standard, free, capacity)
                     else -> stringResource(R.string.availability_free, free, capacity)
                 },
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -313,3 +314,12 @@ fun FavoriteButton(favorite: Boolean, parkingLotName: String, onToggle: () -> Un
         )
     }
 }
+
+/** El horario como se muestra en tarjetas y detalle: "Abre de 07:00 a 23:00" o "Abierto las 24 horas". */
+@Composable
+fun scheduleText(schedule: com.sensorpark.domain.model.Schedule?): String =
+    if (schedule == null) {
+        stringResource(R.string.schedule_always_open)
+    } else {
+        stringResource(R.string.schedule_hours, schedule.opensAt.toString(), schedule.closesAt.toString())
+    }

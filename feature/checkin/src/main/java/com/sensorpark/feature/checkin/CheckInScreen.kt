@@ -1,5 +1,9 @@
 package com.sensorpark.feature.checkin
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
@@ -91,7 +95,9 @@ fun CheckInScreen(reservationId: String, vm: CheckInViewModel = hiltViewModel(),
     }
 
     Column(Modifier.fillMaxSize()) {
-    ScreenHeader(title = stringResource(R.string.check_in_title), onBack = onBack)
+    // Estacionado o ya afuera, la pantalla es la estadía, no el check-in.
+    val stay = state.isInUse || state.summary != null
+    ScreenHeader(title = stringResource(if (stay) R.string.stay_title else R.string.check_in_title), onBack = onBack)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -292,12 +298,37 @@ private fun Stay(state: CheckInState, reservation: Reservation, now: Instant, on
         )
     }
     message()
-    PrimaryButton(
-        text = stringResource(if (state.working) R.string.check_in_working else R.string.check_out_action),
-        onClick = onCheckOut,
+    // Liberar el lugar no se deshace: va en rojo, con contorno, y pide confirmación.
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = { confirming = true },
         enabled = !state.working,
-        loading = state.working,
-    )
+        shape = CircleShape,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+    ) {
+        Text(
+            text = stringResource(if (state.working) R.string.check_in_working else R.string.check_out_action),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.check_out_confirm_title, reservation.spotCode)) },
+            text = { Text(stringResource(R.string.check_out_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { confirming = false; onCheckOut() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.check_out_confirm_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.check_out_confirm_no)) }
+            },
+        )
+    }
 }
 
 @Composable

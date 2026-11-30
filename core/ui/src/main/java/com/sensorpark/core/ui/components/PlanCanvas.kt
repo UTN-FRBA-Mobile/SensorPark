@@ -1,5 +1,6 @@
 package com.sensorpark.core.ui.components
 
+import androidx.compose.material3.ripple
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -620,7 +621,11 @@ private fun SpotPlanCirclePin(
                         }
                     }
                 } else {
+                    // Efecto de toque redondo, del tamaño del marcador: el de siempre se veía como un
+                    // cuadrado detrás. Sin recortar, para no cortar el ícono del tipo en la esquina.
                     Modifier.clickable(
+                        interactionSource = null,
+                        indication = ripple(bounded = false, radius = PinSize / 2),
                         enabled = true,
                         role = Role.Button,
                         onClick = onClick,

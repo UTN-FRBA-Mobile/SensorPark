@@ -158,8 +158,8 @@ class NearbyParkingLotsViewModelTest {
         vm.selectSpotType(SpotType.MOTORCYCLE)
         assertEquals(listOf("medrano", "abasto"), vm.ids())
 
-        // Elegir el mismo tipo de nuevo lo saca.
-        vm.selectSpotType(SpotType.MOTORCYCLE)
+        // "Todos" saca el filtro de tipo.
+        vm.selectSpotType(null)
         assertEquals(null, vm.filter.value.spotType)
     }
 

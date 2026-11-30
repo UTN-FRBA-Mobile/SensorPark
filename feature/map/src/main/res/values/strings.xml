@@ -8,6 +8,9 @@
     <string name="nearby_empty_area">No hay estacionamientos en esta zona. Mové el mapa o volvé a tu ubicación.</string>
     <string name="nearby_filter_free">Con lugares libres</string>
     <string name="nearby_filter_favorites">Favoritos</string>
+    <string name="nearby_filter_open_now">Abiertos ahora</string>
+    <string name="nearby_filter_type_title">Tipo de lugar</string>
+    <string name="nearby_filter_type_all">Todos</string>
     <string name="nearby_view_map">Mapa</string>
     <string name="nearby_view_list">Lista</string>
     <string name="nearby_search_here">Buscar en esta zona</string>

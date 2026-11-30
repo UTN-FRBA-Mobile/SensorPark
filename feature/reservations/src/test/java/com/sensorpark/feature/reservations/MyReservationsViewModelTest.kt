@@ -106,13 +106,16 @@ class MyReservationsViewModelTest {
     }
 
     @Test
-    fun laCuentaRegresivaDeToleranciaNuncaEsNegativa() = runTest {
+    fun pasadaLaToleranciaSinCheckInBajaAlHistorialComoVencida() = runTest {
         val world = World()
         world.reservations.emit(listOf(reservation("ahora", arrivesAt = NOW.minus(Duration.ofHours(3)))))
         val vm = world.viewModel()
         collecting(vm)
 
-        val card = vm.state.value.active ?: vm.state.value.upcoming.first()
+        // El backend todavía no la venció, pero ya no se puede hacer el check-in.
+        assertEquals(null, vm.state.value.active)
+        val card = vm.state.value.history.single()
+        assertEquals(ReservationStatus.EXPIRED, card.reservation.status)
         assertTrue(card.toleranceLeft(NOW).isZero)
     }
 

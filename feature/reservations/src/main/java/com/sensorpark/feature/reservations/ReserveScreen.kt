@@ -1,5 +1,6 @@
 package com.sensorpark.feature.reservations
 
+import com.sensorpark.core.ui.components.scheduleText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -153,6 +154,14 @@ private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations
                     icon = Icons.Rounded.Schedule,
                     onClick = { pickingTime = true },
                     modifier = Modifier.weight(1f),
+                )
+            }
+            // El horario a la vista antes de elegir la hora, no recién cuando el servidor rechaza.
+            state.parkingLot?.let { lot ->
+                Text(
+                    text = scheduleText(lot.schedule),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -350,12 +359,25 @@ private fun Summary(state: ReserveState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = stringResource(R.string.reserve_estimated_amount, formatAmount(state.estimatedAmount)),
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(96.dp),
-        )
+        // Etiqueta chica arriba y el monto grande abajo: antes "Tarifa estimada: $2.500" se partía
+        // en tres renglones por el ancho fijo.
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            Text(
+                text = stringResource(R.string.reserve_estimated_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                text = formatAmount(state.estimatedAmount),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -605,7 +627,7 @@ private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> S
                 selected = isSelected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option), style = MaterialTheme.typography.titleSmall) },
-                leadingIcon = if (isSelected) { { Icon(Icons.Rounded.Check, contentDescription = null) } } else null,
+                // Sin tilde: el color alcanza y el chip no cambia de ancho al elegirlo.
                 shape = RoundedCornerShape(12.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,

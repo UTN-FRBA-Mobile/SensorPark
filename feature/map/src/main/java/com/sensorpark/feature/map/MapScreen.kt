@@ -1,5 +1,17 @@
 package com.sensorpark.feature.map
 
+import com.sensorpark.core.ui.components.scheduleText
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.material3.FilterChipDefaults
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -131,6 +143,7 @@ fun MapScreen(
         Filters(
             filter = filter,
             favoritesOnly = favoritesOnly,
+            onToggleOpenNow = vm::toggleOpenNow,
             onToggleOnlyWithFreeSpots = vm::toggleOnlyWithFreeSpots,
             onToggleFavoritesOnly = vm::toggleFavoritesOnly,
             onSelectSpotType = vm::selectSpotType,
@@ -138,7 +151,7 @@ fun MapScreen(
 
         // Sin filtros puestos, "con esos filtros" confundía: el problema es la zona.
         val emptyText = stringResource(
-            if (filter.spotType != null || filter.onlyWithFreeSpots || favoritesOnly) R.string.nearby_empty else R.string.nearby_empty_area,
+            if (filter.spotType != null || filter.onlyWithFreeSpots || filter.openAt != null || favoritesOnly) R.string.nearby_empty else R.string.nearby_empty_area,
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val current = result) {
@@ -240,44 +253,101 @@ private fun LocationNotice(message: String, action: String, onAction: () -> Unit
     }
 }
 
+/**
+ * Dos grupos: arriba, interruptores que se suman ("Abiertos ahora", "Con lugares libres",
+ * "Favoritos"); abajo, sobre un fondo propio, el tipo de lugar, que es uno solo. Encendido es azul
+ * lleno y apagado gris, sin tilde, para que el chip no cambie de ancho.
+ */
 @Composable
 private fun Filters(
     filter: ParkingLotFilter,
     favoritesOnly: Boolean,
+    onToggleOpenNow: () -> Unit,
     onToggleOnlyWithFreeSpots: () -> Unit,
     onToggleFavoritesOnly: () -> Unit,
-    onSelectSpotType: (SpotType) -> Unit,
+    onSelectSpotType: (SpotType?) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "free") {
-            FilterChip(
-                selected = filter.onlyWithFreeSpots,
-                onClick = onToggleOnlyWithFreeSpots,
-                label = { Text(stringResource(R.string.nearby_filter_free)) },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "open") {
+                FilterToggle(stringResource(R.string.nearby_filter_open_now), filter.openAt != null, onToggleOpenNow)
+            }
+            item(key = "free") {
+                FilterToggle(stringResource(R.string.nearby_filter_free), filter.onlyWithFreeSpots, onToggleOnlyWithFreeSpots)
+            }
+            item(key = "favorites") {
+                FilterToggle(
+                    text = stringResource(R.string.nearby_filter_favorites),
+                    selected = favoritesOnly,
+                    onClick = onToggleFavoritesOnly,
+                    icon = Icons.Filled.Favorite,
+                )
+            }
         }
-        item(key = "favorites") {
-            FilterChip(
-                selected = favoritesOnly,
-                onClick = onToggleFavoritesOnly,
-                label = { Text(stringResource(R.string.nearby_filter_favorites)) },
-                leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null) },
-            )
-        }
-        items(FILTER_TYPES, key = { it.name }) { type ->
-            FilterChip(
-                selected = filter.spotType == type,
-                onClick = { onSelectSpotType(type) },
-                label = { Text(type.label()) },
-            )
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                Text(
+                    text = stringResource(R.string.nearby_filter_type_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .selectableGroup()
+                        .padding(end = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterToggle(stringResource(R.string.nearby_filter_type_all), filter.spotType == null, { onSelectSpotType(null) }, radio = true)
+                    FILTER_TYPES.forEach { type ->
+                        FilterToggle(type.label(), filter.spotType == type, { onSelectSpotType(type) }, radio = true)
+                    }
+                }
+            }
         }
     }
 }
 
-private val FILTER_TYPES = listOf(SpotType.PRIORITY, SpotType.MOTORCYCLE, SpotType.EV_CHARGING)
+@Composable
+private fun FilterToggle(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    radio: Boolean = false,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            selectedBorderColor = MaterialTheme.colorScheme.primary,
+        ),
+        modifier = if (radio) Modifier.semantics { role = Role.RadioButton } else Modifier,
+    )
+}
+
+private val FILTER_TYPES = listOf(SpotType.STANDARD, SpotType.MOTORCYCLE, SpotType.EV_CHARGING, SpotType.PRIORITY)
 
 @Composable
 private fun ParkingLotList(
@@ -317,6 +387,7 @@ private fun ParkingLotList(
                 favorite = lot.id in favoriteIds,
                 onToggleFavorite = { toggle.value(lot.id) },
                 onDirections = { directions.value(lot) },
+                footer = scheduleText(lot.schedule),
             )
         }
     }

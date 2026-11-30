@@ -1,5 +1,10 @@
 package com.sensorpark.feature.parking
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.sensorpark.core.ui.components.scheduleText
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -567,12 +572,8 @@ internal fun formatTime(instant: Instant): String = timeFormat.format(instant)
 @Composable
 private fun Info(lot: ParkingLot) {
     val items = buildList {
-        lot.schedule?.let {
-            add(
-                stringResource(R.string.detail_schedule) to
-                    stringResource(R.string.detail_schedule_value, it.opensAt.toString(), it.closesAt.toString()),
-            )
-        }
+        // Siempre: sin horario cargado también se dice ("Abierto las 24 horas").
+        add(stringResource(R.string.detail_schedule) to scheduleText(lot.schedule))
         if (lot.toleranceMinutes > 0) {
             add(stringResource(R.string.detail_tolerance) to stringResource(R.string.detail_tolerance_value, lot.toleranceMinutes))
         }
@@ -599,11 +600,39 @@ private fun Info(lot: ParkingLot) {
 /** Barra con la proporción de lugares libres. */
 @Composable
 private fun Occupancy(free: Int, capacity: Int) {
-    LinearProgressIndicator(
-        progress = { if (capacity == 0) 0f else free.toFloat() / capacity },
-        modifier = Modifier.fillMaxWidth().height(8.dp),
-        color = MaterialTheme.colorScheme.secondary,
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        strokeCap = StrokeCap.Round,
-    )
+    // Dos tramos con los colores del plano: verde lo libre, rojo lo que no se puede usar, y abajo qué
+    // es cada uno. Antes era una sola barra gris y no se sabía qué parte eran los libres.
+    val colors = SensorParkTheme.colors
+    val taken = (capacity - free).coerceAtLeast(0)
+    val freeColor = colors.freeSpot.container
+    val takenColor = colors.negative.content.copy(alpha = 0.35f)
+    val description = stringResource(R.string.detail_occupancy_description, free, taken)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (free > 0) Box(Modifier.weight(free.toFloat()).fillMaxHeight().background(freeColor))
+            if (taken > 0) Box(Modifier.weight(taken.toFloat()).fillMaxHeight().background(takenColor))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            OccupancyKey(freeColor, stringResource(R.string.detail_occupancy_free, free))
+            OccupancyKey(takenColor, stringResource(R.string.detail_occupancy_taken, taken))
+        }
+    }
+}
+
+@Composable
+private fun OccupancyKey(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(10.dp).background(color, CircleShape))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

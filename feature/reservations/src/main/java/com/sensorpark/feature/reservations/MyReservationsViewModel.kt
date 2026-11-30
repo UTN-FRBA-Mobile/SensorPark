@@ -1,5 +1,7 @@
 package com.sensorpark.feature.reservations
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sensorpark.domain.model.Coordinates
@@ -37,6 +39,9 @@ data class ReservationCard(
     /** Para "Cómo llegar"; null si todavía no se leyó el estacionamiento. */
     val location: Coordinates? = null,
 ) {
+    /** Número corto para mostrar: los primeros 6 caracteres del id, en mayúscula. */
+    val number: String get() = reservation.id.take(6).uppercase()
+
     /** Lo que queda de tolerancia para hacer el check-in, o cero si ya se pasó. */
     fun toleranceLeft(now: Instant): Duration =
         Duration.between(now, reservation.toleranceUntil).takeIf { !it.isNegative } ?: Duration.ZERO
@@ -95,16 +100,18 @@ class MyReservationsViewModel @Inject constructor(
         parkingLots.parkingLots(),
         // El historial guardado en el teléfono (T19): se muestra si Firestore no puede dar nada.
         stayHistory.stays().catch { emit(emptyList()) },
-        action,
+        // Cada 30 s se vuelve a calcular, para que una reserva que se pasó de la tolerancia baje al
+        // historial aunque el backend todavía no la haya vencido (o no corra, como en los emuladores).
+        combine(action, ticker()) { current, _ -> current },
     ) { mine, waitlist, lots, stays, action ->
         when (mine) {
             is DataResult.Failure -> MyReservationsState(loading = false, failure = mine.reason, savedStays = stays)
             is DataResult.Success -> {
                 val byId = (lots as? DataResult.Success)?.value.orEmpty().associateBy { it.id }
-                val cards = mine.value.map {
-                    ReservationCard(it, byId[it.parkingLotId]?.name.orEmpty(), byId[it.parkingLotId]?.location)
-                }
                 val now = clock.instant()
+                val cards = mine.value.map {
+                    ReservationCard(it.expiredIfLate(now), byId[it.parkingLotId]?.name.orEmpty(), byId[it.parkingLotId]?.location)
+                }
                 val open = cards.filter { it.reservation.status.isActive }.sortedBy { it.reservation.arrivesAt }
                 // La activa es la que está en uso o la que está por empezar; si falta mucho, no hay.
                 // Si todavía no se puede hacer el check-in, la tarjeta dice a qué hora se habilita.
@@ -174,5 +181,20 @@ class MyReservationsViewModel @Inject constructor(
     private companion object {
         /** Una reserva deja de ser "la de ahora" si todavía falta más que esto para llegar. */
         val ACTIVE_WINDOW: Duration = Duration.ofHours(2)
+        private val TICK: Duration = Duration.ofSeconds(30)
+
+        private fun ticker() = flow {
+            while (true) {
+                emit(Unit)
+                delay(TICK.toMillis())
+            }
+        }
+
+        /**
+         * Confirmada y con la tolerancia vencida: ya no se puede hacer el check-in, así que se muestra
+         * como vencida. Es sólo para la pantalla; el backend la vence en su proceso de cada minuto.
+         */
+        private fun Reservation.expiredIfLate(now: Instant): Reservation =
+            if (status == ReservationStatus.CONFIRMED && now > toleranceUntil) copy(status = ReservationStatus.EXPIRED) else this
     }
 }

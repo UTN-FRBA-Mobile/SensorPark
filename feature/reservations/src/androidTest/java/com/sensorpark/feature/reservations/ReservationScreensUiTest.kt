@@ -70,7 +70,7 @@ class ReservationScreensUiTest {
 
         // Elegir dos horas cambia la tarifa estimada.
         compose.onNodeWithText("2 h").performScrollTo().performClick()
-        compose.onNodeWithText("Tarifa estimada: $2.400").assertExists()
+        compose.onNodeWithText("$2.400").assertExists()
 
         // Confirmar lleva al resumen con el lugar asignado y la tolerancia. El botón está al final
         // del formulario, así que hay que bajar hasta él: un click fuera de la pantalla no hace nada.
@@ -146,7 +146,7 @@ class ReservationScreensUiTest {
 
         compose.onNodeWithText("En uso").assertExists()
         compose.onNodeWithText("te quedan", substring = true).assertExists()
-        compose.onNodeWithText("Ver la estadía y salir").assertExists()
+        compose.onNodeWithText("Ver mi estadía").assertExists()
     }
 
     @Test
@@ -164,7 +164,7 @@ class ReservationScreensUiTest {
     }
 
     @Test
-    fun pasadaLaToleranciaDeshabilitaCheckInYCancelacion() {
+    fun pasadaLaToleranciaBajaAlHistorialComoVencida() {
         reservations.emit(listOf(Samples.reservation()))
         val lateVm = MyReservationsViewModel(
             reservations = reservations,
@@ -181,9 +181,11 @@ class ReservationScreensUiTest {
         }
         compose.settle()
 
-        compose.onNodeWithText("Se pasó la tolerancia: la reserva venció").assertExists()
-        compose.onNodeWithText("Hacer check-in").assertIsNotEnabled()
-        compose.onNodeWithText("Cancelar reserva").assertIsNotEnabled()
+        // Ya no queda arriba con los botones apagados: está en el historial, vencida.
+        compose.onNodeWithText("Historial").assertExists()
+        compose.onNodeWithText("Vencida").assertExists()
+        compose.onNodeWithText("Hacer check-in").assertDoesNotExist()
+        compose.onNodeWithText("Cancelar reserva").assertDoesNotExist()
     }
 
     private fun myReservationsViewModel() = MyReservationsViewModel(
