@@ -17,6 +17,7 @@
     <string name="availability_total_free">%1$d libres en total</string>
     <string name="availability_free_ev">%1$d/%2$d eléct.</string>
     <string name="availability_full">Completo</string>
+    <string name="availability_no_spots">Sin lugares</string>
 
     <string name="error_not_found">No encontramos lo que buscabas.</string>
     <string name="error_permission_denied">No tenés permiso para ver esto. Probá cerrar sesión y volver a entrar.</string>
@@ -65,8 +66,11 @@
     <string name="rejection_offer_expired">Se pasaron los 5 minutos: el lugar pasó al siguiente de la fila.</string>
     <string name="rejection_spot_has_reservation">El lugar tiene una reserva activa o se lo está guardando la lista de espera. Probá cuando se libere.</string>
     <string name="favorite_add">Guardar %1$s en favoritos</string>
-    <string name="favorite_remove">Sacar %1$s en favoritos</string>
+    <string name="favorite_remove">Sacar %1$s de favoritos</string>
     <string name="plan_spot_content_description">Lugar %1$s, %2$s</string>
+    <string name="plan_spot_priority_only">sólo para quien declaró esa prioridad</string>
+    <string name="plan_spot_selected">elegido</string>
+    <string name="spot_badge_label">Lugar</string>
     <string name="plan_zoom_in">Acercar plano</string>
     <string name="plan_zoom_out">Alejar plano</string>
     <string name="plan_reset_zoom">1x</string>

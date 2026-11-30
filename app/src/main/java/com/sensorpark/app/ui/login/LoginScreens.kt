@@ -18,6 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
+import com.sensorpark.core.ui.theme.SignalYellow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -67,23 +70,27 @@ fun LoginScreen(onSignUp: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
-    AuthForm(isSignUp = false, state = state) {
-        EmailField(email) { email = it }
-        PasswordField(password) { password = it }
-        Spacer(Modifier.height(4.dp))
-        PrimaryButton(
-            text = stringResource(R.string.sign_in_button),
-            onClick = { vm.signIn(email, password) },
-            enabled = email.isNotBlank() && password.isNotEmpty(),
-            loading = state.loading,
-        )
-        TextButton(onClick = onSignUp) {
-            Text(
-                text = stringResource(R.string.sign_in_create_account),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
+    AuthForm(
+        isSignUp = false,
+        state = state,
+        actions = {
+            PrimaryButton(
+                text = stringResource(R.string.sign_in_button),
+                onClick = { vm.signIn(email, password) },
+                enabled = email.isNotBlank() && password.isNotEmpty(),
+                loading = state.loading,
             )
-        }
+            TextButton(onClick = onSignUp, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    text = stringResource(R.string.sign_in_create_account),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        },
+    ) {
+        EmailField(email) { email = it }
+        PasswordField(password, isError = state.error != null) { password = it }
     }
 }
 
@@ -126,7 +133,14 @@ fun SignUpScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
             modifier = Modifier.fillMaxWidth(),
         )
         EmailField(email) { email = it }
-        PasswordField(password) { password = it }
+        PasswordField(
+            value = password,
+            isError = state.error == AuthErrorReason.WEAK_PASSWORD,
+            // Al registrarse se dice la regla antes del error, y el error queda debajo del campo.
+            supporting = stringResource(
+                if (state.error == AuthErrorReason.WEAK_PASSWORD) R.string.auth_error_weak_password else R.string.password_hint,
+            ),
+        ) { password = it }
         RoleSelector(role) { role = it }
         // La prioridad es para quien estaciona: un administrador de estacionamiento no la usa.
         if (role == Role.DRIVER) {
@@ -159,17 +173,19 @@ private fun AuthForm(
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // El cartel de estacionamiento: P blanca sobre azul, con la línea amarilla abajo.
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(18.dp)),
+                    .size(64.dp)
+                    .background(SignalYellow, RoundedCornerShape(18.dp))
+                    .padding(bottom = 5.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalParking,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp),
+                Text(
+                    text = "P",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color.White,
                 )
             }
 
@@ -196,7 +212,8 @@ private fun AuthForm(
 
             fields()
 
-            state.error?.let { error ->
+            // En el registro, la contraseña corta se avisa debajo de su campo; el resto, abajo.
+            state.error?.takeUnless { isSignUp && it == AuthErrorReason.WEAK_PASSWORD }?.let { error ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
@@ -308,13 +325,20 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit) {
+private fun PasswordField(
+    value: String,
+    isError: Boolean = false,
+    supporting: String? = null,
+    onChange: (String) -> Unit,
+) {
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(R.string.field_password)) },
+        isError = isError,
+        supportingText = supporting?.let { { Text(it) } },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Lock,
@@ -326,7 +350,9 @@ private fun PasswordField(value: String, onChange: (String) -> Unit) {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(
                     imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = null,
+                    contentDescription = stringResource(
+                        if (passwordVisible) R.string.password_hide else R.string.password_show,
+                    ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

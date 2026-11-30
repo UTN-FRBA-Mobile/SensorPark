@@ -70,12 +70,14 @@ import com.sensorpark.core.ui.components.ParkingLevelPlanBox
 import com.sensorpark.core.ui.components.PrimaryButton
 import com.sensorpark.core.ui.components.label
 import com.sensorpark.core.ui.components.openDirections
+import com.sensorpark.core.ui.components.ScreenHeader
 import com.sensorpark.core.ui.theme.SensorParkTheme
 import com.sensorpark.domain.model.Category
 import com.sensorpark.domain.model.DataResult
 import com.sensorpark.domain.model.ParkingLevel
 import com.sensorpark.domain.model.ParkingLot
 import com.sensorpark.domain.model.Spot
+import com.sensorpark.domain.model.SpotStatus
 import com.sensorpark.domain.model.SpotType
 import java.text.NumberFormat
 import java.time.Instant
@@ -94,6 +96,7 @@ fun ParkingLotDetailScreen(
     onReserve: (parkingLotId: String) -> Unit,
     onReserveSpot: (parkingLotId: String, spot: Spot) -> Unit,
     onOpenPlan: (parkingLotId: String) -> Unit = {},
+    onBack: (() -> Unit)? = null,
     vm: ParkingLotDetailViewModel = hiltViewModel(),
     spotsVm: SpotAvailabilityViewModel = hiltViewModel(),
 ) {
@@ -123,6 +126,7 @@ fun ParkingLotDetailScreen(
                 onReserve = { onReserve(parkingLotId) },
                 onReserveSpot = { onReserveSpot(parkingLotId, it) },
                 onOpenPlan = { onOpenPlan(parkingLotId) },
+                onBack = onBack,
             )
         }
     }
@@ -145,6 +149,7 @@ private fun Detail(
     onReserve: () -> Unit,
     onReserveSpot: (Spot) -> Unit,
     onOpenPlan: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val directionsUnavailable = stringResource(CoreR.string.directions_unavailable)
@@ -163,13 +168,15 @@ private fun Detail(
     val currentOnReserveSpot by rememberUpdatedState(onReserveSpot)
     val currentUserCategory by rememberUpdatedState(userCategory)
     var ineligibleSpot by remember { mutableStateOf<Spot?>(null) }
+    var unavailableSpot by remember { mutableStateOf<Spot?>(null) }
 
     val handleSpotSelection: (Spot) -> Unit = remember {
         { spot: Spot ->
-            if (spot.canBeReservedBy(currentUserCategory)) {
-                currentOnReserveSpot(spot)
-            } else {
-                ineligibleSpot = spot
+            when {
+                // Tocar un lugar no libre explica por qué no se puede, en vez de no hacer nada.
+                spot.status != SpotStatus.FREE -> unavailableSpot = spot
+                spot.canBeReservedBy(currentUserCategory) -> currentOnReserveSpot(spot)
+                else -> ineligibleSpot = spot
             }
         }
     }
@@ -181,6 +188,7 @@ private fun Detail(
     }
 
     Column(Modifier.fillMaxSize()) {
+        ScreenHeader(title = lot.name, subtitle = lot.address, onBack = onBack)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -391,6 +399,19 @@ private fun Detail(
         }
     }
 
+    unavailableSpot?.let { spot ->
+        AlertDialog(
+            onDismissRequest = { unavailableSpot = null },
+            title = { Text(stringResource(R.string.plan_selected_spot_title, spot.code)) },
+            text = { Text(stringResource(R.string.plan_selected_not_free_hint, spot.status.label().lowercase())) },
+            confirmButton = {
+                TextButton(onClick = { unavailableSpot = null }) {
+                    Text(stringResource(CoreR.string.action_accept))
+                }
+            },
+        )
+    }
+
     ineligibleSpot?.let { blockedSpot ->
         IneligibleSpotDialog(
             blockedSpot = blockedSpot,
@@ -424,21 +445,12 @@ internal fun IneligibleSpotDialog(
 @Composable
 private fun Header(lot: ParkingLot, spots: SpotAvailabilityState, favorite: Boolean, onToggleFavorite: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // El nombre y la dirección ya están en el encabezado.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = lot.name,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
+            ConnectionStatus(spots)
+            Spacer(Modifier.weight(1f))
             FavoriteButton(favorite = favorite, parkingLotName = lot.name, onToggle = onToggleFavorite)
         }
-        Text(
-            text = lot.address,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ConnectionStatus(spots)
         if (spots is SpotAvailabilityState.Offline) {
             OfflineBanner(
                 lastUpdatedText = spots.lastUpdate?.let(::formatTime),

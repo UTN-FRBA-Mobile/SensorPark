@@ -2,6 +2,7 @@ package com.sensorpark.feature.reservations
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sensorpark.domain.model.Coordinates
 import com.sensorpark.domain.model.DataErrorReason
 import com.sensorpark.domain.model.DataResult
 import com.sensorpark.domain.model.Reservation
@@ -30,7 +31,12 @@ import java.time.Instant
 import javax.inject.Inject
 
 /** Una reserva con el nombre de su estacionamiento, que vive en otra colección. */
-data class ReservationCard(val reservation: Reservation, val parkingLotName: String) {
+data class ReservationCard(
+    val reservation: Reservation,
+    val parkingLotName: String,
+    /** Para "Cómo llegar"; null si todavía no se leyó el estacionamiento. */
+    val location: Coordinates? = null,
+) {
     /** Lo que queda de tolerancia para hacer el check-in, o cero si ya se pasó. */
     fun toleranceLeft(now: Instant): Duration =
         Duration.between(now, reservation.toleranceUntil).takeIf { !it.isNegative } ?: Duration.ZERO
@@ -94,11 +100,14 @@ class MyReservationsViewModel @Inject constructor(
         when (mine) {
             is DataResult.Failure -> MyReservationsState(loading = false, failure = mine.reason, savedStays = stays)
             is DataResult.Success -> {
-                val names = (lots as? DataResult.Success)?.value.orEmpty().associate { it.id to it.name }
-                val cards = mine.value.map { ReservationCard(it, names[it.parkingLotId].orEmpty()) }
+                val byId = (lots as? DataResult.Success)?.value.orEmpty().associateBy { it.id }
+                val cards = mine.value.map {
+                    ReservationCard(it, byId[it.parkingLotId]?.name.orEmpty(), byId[it.parkingLotId]?.location)
+                }
                 val now = clock.instant()
                 val open = cards.filter { it.reservation.status.isActive }.sortedBy { it.reservation.arrivesAt }
                 // La activa es la que está en uso o la que está por empezar; si falta mucho, no hay.
+                // Si todavía no se puede hacer el check-in, la tarjeta dice a qué hora se habilita.
                 val active = open.firstOrNull {
                     it.reservation.status == ReservationStatus.IN_USE ||
                         it.reservation.arrivesAt <= now.plus(ACTIVE_WINDOW)
@@ -113,7 +122,7 @@ class MyReservationsViewModel @Inject constructor(
                     waitlist = waitlist
                         .filter { it.status.isOpen }
                         .sortedBy { it.arrivesAt }
-                        .map { WaitlistCard(it, names[it.parkingLotId].orEmpty()) },
+                        .map { WaitlistCard(it, byId[it.parkingLotId]?.name.orEmpty()) },
                     working = action.working,
                     rejection = action.rejection,
                     failure = action.failure,

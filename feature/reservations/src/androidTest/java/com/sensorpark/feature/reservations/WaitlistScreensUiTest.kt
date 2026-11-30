@@ -1,6 +1,7 @@
 package com.sensorpark.feature.reservations
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -108,7 +109,7 @@ class WaitlistScreensUiTest {
         compose.settle()
 
         compose.onNodeWithText("¡Listo, reservaste!").assertExists()
-        compose.onNodeWithText("Lugar 12").assertExists()
+        compose.onNodeWithContentDescription("Lugar 12").assertExists()
         compose.screenshot("18-oferta-aceptada")
         assertEquals(listOf("w-1"), reservations.accepted)
     }

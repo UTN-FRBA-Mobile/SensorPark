@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Accessible
@@ -38,8 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import java.util.Locale
-import com.sensorpark.core.ui.components.SpotStatusChip
-import com.sensorpark.core.ui.components.SpotTypeLegendChip
 import com.sensorpark.core.ui.components.icon
 import com.sensorpark.core.ui.components.label
 import com.sensorpark.core.ui.components.spotVisualColor
@@ -152,7 +153,7 @@ internal fun SpotCellView(cell: SpotCell, onReserve: (SpotCell) -> Unit, modifie
                 )
                 .border(borderWidth, borderColor, SpotCellShape)
                 .clickable(
-                    enabled = cell.isFree,
+                    enabled = true,
                     role = Role.Button,
                     onClick = { onReserve(cell) },
                 )
@@ -185,18 +186,52 @@ internal fun SpotCellView(cell: SpotCell, onReserve: (SpotCell) -> Unit, modifie
     }
 }
 
-/** La leyenda de colores del plano: estados y colores por categoría de lugar libre. */
+/**
+ * La leyenda del plano y la grilla, dibujada igual que los lugares: el color y el ícono dicen el
+ * estado, y los íconos chicos, el tipo.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpotLegend(modifier: Modifier = Modifier) {
+    val colors = SensorParkTheme.colors
     FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        SpotStatus.entries.forEach { SpotStatusChip(status = it) }
-        SpotTypeLegendChip(type = SpotType.PRIORITY)
-        SpotTypeLegendChip(type = SpotType.EV_CHARGING)
-        SpotTypeLegendChip(type = SpotType.MOTORCYCLE)
+        SpotStatus.entries.forEach { status ->
+            LegendItem(status.label()) {
+                LegendDot(spotVisualColor(status, SpotType.STANDARD, colors), status.icon())
+            }
+        }
+        LegendItem(stringResource(R.string.plan_legend_priority_only)) {
+            LegendDot(colors.ineligible, Icons.AutoMirrored.Filled.Accessible)
+        }
+        listOf(SpotType.PRIORITY, SpotType.MOTORCYCLE, SpotType.EV_CHARGING).forEach { type ->
+            LegendItem(type.label()) {
+                Icon(type.icon()!!, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(label: String, marker: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        marker()
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun LegendDot(color: com.sensorpark.core.ui.theme.StatusColor, icon: ImageVector) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(20.dp)
+            .background(color.container, CircleShape)
+            .border(1.5.dp, color.content.copy(alpha = 0.6f), CircleShape),
+    ) {
+        Icon(icon, contentDescription = null, tint = color.content, modifier = Modifier.size(12.dp))
     }
 }

@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sensorpark.core.ui.components.OfflineBanner
 import com.sensorpark.core.ui.components.ParkingLevelPlanBox
 import com.sensorpark.core.ui.components.PrimaryButton
+import com.sensorpark.core.ui.components.ScreenHeader
 import com.sensorpark.core.ui.components.SpotStatusChip
 import com.sensorpark.core.ui.components.label
 import com.sensorpark.core.ui.components.legendIcon
@@ -124,8 +125,6 @@ internal fun ParkingLotPlanContent(
     }
 
     var selectedSpotId by rememberSaveable(plan?.id) { mutableStateOf<String?>(null) }
-    var ineligibleSpot by remember { mutableStateOf<Spot?>(null) }
-    var showLegend by remember { mutableStateOf(false) }
 
     LaunchedEffect(spotsOnPlan) {
         if (selectedSpotId != null && spotsOnPlan.none { it.id == selectedSpotId }) {
@@ -147,59 +146,16 @@ internal fun ParkingLotPlanContent(
                 detectTapGestures { selectedSpotId = null }
             },
     ) {
-        // Barra superior fija
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(CoreR.string.action_back),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.plan_picker_title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!lotName.isNullOrBlank()) {
-                        Text(
-                            text = lotName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ConnectionStatus(state = spotsState, modifier = Modifier)
-                IconButton(onClick = { showLegend = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = stringResource(R.string.plan_legend_action),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
+        ScreenHeader(
+            title = stringResource(R.string.plan_picker_title),
+            subtitle = lotName,
+            onBack = onBack,
+            actions = { ConnectionStatus(state = spotsState, modifier = Modifier) },
+        )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+        // Referencias siempre a la vista: antes estaban escondidas detrás de un ícono.
+        SpotLegend(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
 
         if (spotsState is SpotAvailabilityState.Offline) {
             OfflineBanner(
@@ -257,14 +213,9 @@ internal fun ParkingLotPlanContent(
                         fillContainer = true,
                         showZoomControls = true,
                         isSpotEligible = { it.canBeReservedBy(userCategory) },
+                        // Cualquier lugar se puede tocar: la bandeja dice si se puede reservar y, si no, por qué.
                         onSpotClick = { clicked ->
-                            if (selectedSpotId == clicked.id) {
-                                selectedSpotId = null
-                            } else if (!clicked.canBeReservedBy(userCategory)) {
-                                ineligibleSpot = clicked
-                            } else if (clicked.status == SpotStatus.FREE) {
-                                selectedSpotId = clicked.id
-                            }
+                            selectedSpotId = if (selectedSpotId == clicked.id) null else clicked.id
                         },
                         onTapOutsideImage = {
                             selectedSpotId = null
@@ -283,25 +234,6 @@ internal fun ParkingLotPlanContent(
         )
     }
 
-    ineligibleSpot?.let { blockedSpot ->
-        IneligibleSpotDialog(
-            blockedSpot = blockedSpot,
-            onDismiss = { ineligibleSpot = null },
-        )
-    }
-
-    if (showLegend) {
-        AlertDialog(
-            onDismissRequest = { showLegend = false },
-            title = { Text(stringResource(R.string.plan_legend_title)) },
-            text = { SpotLegend() },
-            confirmButton = {
-                TextButton(onClick = { showLegend = false }) {
-                    Text(stringResource(CoreR.string.action_accept))
-                }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -366,10 +298,8 @@ private fun SelectedSpotBottomBar(
                         SpotStatusChip(status = selectedSpot.status)
                     }
                     Text(
-                        text = stringResource(
-                            if (canReserve) R.string.plan_selected_free_hint else R.string.plan_selected_taken_hint,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = selectedSpotHint(selectedSpot, userCategory),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (canReserve) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     )
                 }
@@ -386,6 +316,20 @@ private fun SelectedSpotBottomBar(
             )
         }
     }
+}
+
+/** Qué pasa con el lugar elegido: libre para reservar o, si no, el motivo con lo que se puede hacer. */
+@Composable
+private fun selectedSpotHint(spot: Spot, userCategory: Category): String = when {
+    spot.status != SpotStatus.FREE -> stringResource(R.string.plan_selected_not_free_hint, spot.status.label().lowercase())
+    !spot.canBeReservedBy(userCategory) -> stringResource(
+        when (spot.priorityCategory) {
+            Category.PREGNANT -> R.string.plan_selected_ineligible_pregnant_hint
+            Category.REDUCED_MOBILITY -> R.string.plan_selected_ineligible_mobility_hint
+            else -> R.string.plan_selected_ineligible_hint
+        },
+    )
+    else -> stringResource(R.string.plan_selected_free_hint)
 }
 
 @Composable

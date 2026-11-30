@@ -3,6 +3,14 @@
     <string name="check_in_unknown_lot">Estacionamiento</string>
     <string name="check_in_spot">Lugar %1$s</string>
     <string name="check_in_slot">De %1$s a %2$s</string>
+    <string name="check_in_tolerance_label">Para hacer el check-in te quedan</string>
+    <string name="check_out_left_label">Te quedan</string>
+    <string name="check_out_over_label">Te pasaste</string>
+    <string name="check_out_until_label">Reservado hasta</string>
+    <string name="check_out_stay_label">Estuviste</string>
+    <string name="check_out_stay_value">%1$d min</string>
+    <string name="check_out_stay_detail">de %1$d reservados</string>
+    <string name="check_out_amount_label">Importe informativo</string>
     <string name="check_in_tolerance_left">Te quedan %1$s para hacer el check-in</string>
     <string name="check_in_too_early_today">Todavía es temprano: el check-in se habilita a las %1$s, 15 minutos antes de tu llegada.</string>
     <string name="check_in_too_early_other_day">Todavía es temprano: el check-in se habilita el %1$s a las %2$s, 15 minutos antes de tu llegada.</string>

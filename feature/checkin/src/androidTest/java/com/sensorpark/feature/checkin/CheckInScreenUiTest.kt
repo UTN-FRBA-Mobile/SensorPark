@@ -3,6 +3,7 @@ package com.sensorpark.feature.checkin
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -59,8 +60,8 @@ class CheckInScreenUiTest {
         // 1. La pantalla muestra el estacionamiento, el lugar, la franja y la tolerancia.
         compose.onNodeWithText("Check-in").assertExists()
         compose.onNodeWithText("UTN Medrano").assertExists()
-        compose.onNodeWithText("Lugar 07").assertExists()
-        compose.onNodeWithText("para hacer el check-in", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Lugar 07").assertExists()
+        compose.onNodeWithText("para hacer el check-in", substring = true, ignoreCase = true).assertExists()
         compose.screenshot("05-check-in")
 
         // 2. Confirmar la llegada: la reserva pasa a en uso.
@@ -125,7 +126,7 @@ class CheckInScreenUiTest {
         compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("te asignamos otro lugar", substring = true).assertExists()
-        compose.onNodeWithText("Lugar 09").assertExists()
+        compose.onNodeWithContentDescription("Lugar 09").assertExists()
     }
 
     private fun viewModel() = CheckInViewModel(

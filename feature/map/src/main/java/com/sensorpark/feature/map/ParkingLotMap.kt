@@ -86,6 +86,7 @@ internal fun ParkingLotMap(
     onOpenParkingLot: (String) -> Unit,
     onDirections: (ParkingLot) -> Unit,
     onToggleFavorite: (String) -> Unit,
+    emptyText: String,
     modifier: Modifier = Modifier,
 ) {
     val camera = rememberCameraPositionState {
@@ -186,7 +187,7 @@ internal fun ParkingLotMap(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Text(
-                        text = stringResource(R.string.nearby_empty),
+                        text = emptyText,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

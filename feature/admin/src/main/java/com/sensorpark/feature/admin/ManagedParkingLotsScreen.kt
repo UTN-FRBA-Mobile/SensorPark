@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sensorpark.core.ui.components.ErrorContent
 import com.sensorpark.core.ui.components.LoadingContent
+import com.sensorpark.core.ui.components.ScreenHeader
 import com.sensorpark.core.ui.components.ParkingLotCard
 import com.sensorpark.domain.model.DataResult
 
@@ -53,11 +54,7 @@ fun ManagedParkingLotsScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Text(
-                text = stringResource(R.string.admin_lots_title),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            ScreenHeader(title = stringResource(R.string.admin_lots_title))
             when (val current = result) {
                 null -> LoadingContent()
                 is DataResult.Failure -> ErrorContent(current.reason, onRetry = vm::retry)

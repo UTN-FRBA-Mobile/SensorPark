@@ -35,12 +35,17 @@
     <string name="plan_picker_title">Elegir lugar</string>
     <string name="plan_legend_action">Ver referencias</string>
     <string name="plan_legend_title">Referencias del plano</string>
-    <string name="plan_unselected_title">Ningún lugar seleccionado</string>
-    <string name="plan_unselected_hint">Tocá un lugar libre en el plano para seleccionarlo.</string>
+    <string name="plan_legend_priority_only">Sólo con prioridad</string>
+    <string name="plan_unselected_title">Tocá un lugar</string>
+    <string name="plan_unselected_hint">Tocá un lugar libre (verde con ✓) para elegirlo.</string>
     <string name="plan_no_eligible_free_hint">No hay lugares libres disponibles para tu categoría en el plano en este momento.</string>
     <string name="plan_selected_spot_title">Lugar %1$s</string>
-    <string name="plan_selected_free_hint">Tocá de nuevo el lugar o fuera de él para cancelar la selección.</string>
+    <string name="plan_selected_free_hint">Libre ahora. La hora y cuánto te quedás los elegís en el paso siguiente.</string>
+    <string name="plan_selected_not_free_hint">Este lugar está %1$s. Elegí uno libre: verde con ✓.</string>
+    <string name="plan_selected_ineligible_pregnant_hint">Es para embarazo y tu cuenta no lo tiene declarado. Si te corresponde, cambialo en la pestaña Cuenta.</string>
+    <string name="plan_selected_ineligible_mobility_hint">Es para movilidad reducida y tu cuenta no lo tiene declarado. Si te corresponde, cambialo en la pestaña Cuenta.</string>
+    <string name="plan_selected_ineligible_hint">Es preferencial y tu cuenta no tiene prioridad declarada. Si te corresponde, cambiala en la pestaña Cuenta.</string>
     <string name="plan_selected_taken_hint">Este lugar dejó de estar libre. Elegí otro lugar disponible en el plano.</string>
     <string name="plan_reserve_selected_spot">Reservar lugar %1$s</string>
-    <string name="plan_select_spot_cta">Seleccioná un lugar libre</string>
+    <string name="plan_select_spot_cta">Elegí un lugar libre</string>
 </resources>

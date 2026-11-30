@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.sensorpark.core.ui.components.ScreenHeader
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -37,16 +38,15 @@ import com.sensorpark.domain.model.ParkingLotField
 fun CreateParkingLotScreen(
     onCreated: (parkingLotId: String) -> Unit,
     vm: ParkingLotFormViewModel = hiltViewModel(),
+    onBack: (() -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.savedId) { state.savedId?.let(onCreated) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(
-            text = stringResource(R.string.admin_create_title),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        ParkingLotForm(state, onEdit = vm::edit, onSave = vm::save, saveLabel = R.string.admin_form_create)
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.admin_create_title), onBack = onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            ParkingLotForm(state, onEdit = vm::edit, onSave = vm::save, saveLabel = R.string.admin_form_create)
+        }
     }
 }
 

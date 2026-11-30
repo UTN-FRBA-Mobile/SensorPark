@@ -22,6 +22,9 @@
     <string name="field_name">Nombre</string>
     <string name="field_email">Email</string>
     <string name="field_password">Contraseña</string>
+    <string name="password_hint">Mínimo 6 caracteres.</string>
+    <string name="password_show">Mostrar contraseña</string>
+    <string name="password_hide">Ocultar contraseña</string>
     <string name="role_selector_title">Elegí tu rol</string>
     <string name="role_driver">Conductor</string>
     <string name="role_parking_admin">Administrador de estacionamiento</string>
@@ -51,6 +54,10 @@
     <string name="account_notifications_reminder">Recordatorios</string>
     <string name="account_notifications_arrival">Llegada al estacionamiento</string>
     <string name="account_notifications_waitlist">Lista de espera</string>
+    <string name="account_notifications_reservation_desc">Confirmación, por vencer, vencida y fin de la franja</string>
+    <string name="account_notifications_reminder_desc">30 minutos antes de tu llegada</string>
+    <string name="account_notifications_arrival_desc">Cuando llegás al estacionamiento, para hacer el check-in</string>
+    <string name="account_notifications_waitlist_desc">Cuando se libera un lugar para vos</string>
 
     <!-- Permisos, pedidos después de la primera reserva -->
     <string name="permissions_title">Para avisarte cuando llegues</string>

@@ -33,6 +33,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sensorpark.core.ui.components.LoadingContent
 import com.sensorpark.core.ui.components.PrimaryButton
+import com.sensorpark.core.ui.components.CountdownPanel
+import com.sensorpark.core.ui.components.ScreenHeader
+import com.sensorpark.core.ui.components.SpotCodeBadge
 import com.sensorpark.core.ui.components.formatCountdown
 import com.sensorpark.core.ui.components.formatDateAndTime
 import com.sensorpark.core.ui.components.formatTime
@@ -73,10 +76,16 @@ fun WaitlistOfferScreen(
 
     val entry = state.entry
     val confirmation = state.confirmation
+    val offerOpen = confirmation == null && !state.declined && entry != null &&
+        entry.status == WaitlistStatus.OFFERED && !state.timeLeft(now).isZero
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(
+        title = stringResource(if (offerOpen) R.string.waitlist_offer_title else R.string.waitlist_offer_title_closed),
+        subtitle = state.parkingLotName.takeIf { it.isNotBlank() },
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -99,6 +108,7 @@ fun WaitlistOfferScreen(
         state.rejection?.let { Problem(it.message(), vm::dismissError) }
         state.failure?.let { Problem(it.message(), vm::dismissError) }
     }
+    }
 }
 
 @Composable
@@ -109,38 +119,12 @@ private fun Offer(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.waitlist_offer_title),
-        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+    // Lo primero es cuánto tiempo queda para contestar; el lugar, con la palabra arriba.
+    CountdownPanel(
+        label = stringResource(R.string.waitlist_offer_time_left),
+        value = formatCountdown(state.timeLeft(now)),
+        trailing = { entry.offer?.spotCode?.let { SpotCodeBadge(code = it, onDark = true) } },
     )
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.waitlist_offer_time_left),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = formatCountdown(state.timeLeft(now)),
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
