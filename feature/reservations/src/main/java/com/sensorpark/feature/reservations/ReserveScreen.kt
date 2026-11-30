@@ -1,5 +1,6 @@
 package com.sensorpark.feature.reservations
 
+import com.sensorpark.core.ui.components.scheduleText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -153,6 +154,14 @@ private fun Form(state: ReserveState, vm: ReserveViewModel, onOpenMyReservations
                     icon = Icons.Rounded.Schedule,
                     onClick = { pickingTime = true },
                     modifier = Modifier.weight(1f),
+                )
+            }
+            // El horario a la vista antes de elegir la hora, no recién cuando el servidor rechaza.
+            state.parkingLot?.let { lot ->
+                Text(
+                    text = scheduleText(lot.schedule),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -605,7 +614,7 @@ private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> S
                 selected = isSelected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option), style = MaterialTheme.typography.titleSmall) },
-                leadingIcon = if (isSelected) { { Icon(Icons.Rounded.Check, contentDescription = null) } } else null,
+                // Sin tilde: el color alcanza y el chip no cambia de ancho al elegirlo.
                 shape = RoundedCornerShape(12.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,

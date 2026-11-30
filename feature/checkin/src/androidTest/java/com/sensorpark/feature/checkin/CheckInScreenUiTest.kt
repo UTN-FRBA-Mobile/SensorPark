@@ -79,8 +79,11 @@ class CheckInScreenUiTest {
         compose.onNodeWithText("Lugar confirmado por el sensor.").assertExists()
         compose.screenshot("07-lugar-confirmado")
 
-        // 4. Salir: el resumen con la estadía y el importe.
-        compose.onNodeWithText("Salir").performScrollTo().performClick()
+        // 4. Liberar el lugar pide confirmación; recién ahí muestra el resumen.
+        compose.onNodeWithText("Liberar el lugar").performScrollTo().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("¿Ya te fuiste del lugar 07?").assertExists()
+        compose.onNodeWithText("Sí, liberar").performClick()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
 

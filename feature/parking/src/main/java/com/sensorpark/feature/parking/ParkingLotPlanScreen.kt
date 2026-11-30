@@ -1,5 +1,7 @@
 package com.sensorpark.feature.parking
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -267,41 +269,45 @@ private fun SelectedSpotBottomBar(
         ) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-            if (selectedSpot == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.plan_unselected_title),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(
-                            if (hasEligibleFreeSpots) R.string.plan_unselected_hint else R.string.plan_no_eligible_free_hint,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+            // El alto se reserva para el texto más largo posible: así la bandeja no salta al tocar otro lugar.
+            Box {
+                TrayPlaceholder()
+                if (selectedSpot == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = stringResource(R.string.plan_selected_spot_title, selectedSpot.code),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            text = stringResource(R.string.plan_unselected_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
-                        DriverSpotCategoryBadge(spot = selectedSpot)
-                        SpotStatusChip(status = selectedSpot.status)
+                        Text(
+                            text = stringResource(
+                                if (hasEligibleFreeSpots) R.string.plan_unselected_hint else R.string.plan_no_eligible_free_hint,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(
-                        text = selectedSpotHint(selectedSpot, userCategory),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (canReserve) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.plan_selected_spot_title, selectedSpot.code),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                            DriverSpotCategoryBadge(spot = selectedSpot)
+                            SpotStatusChip(status = selectedSpot.status)
+                        }
+                        Text(
+                            text = selectedSpotHint(selectedSpot, userCategory),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (canReserve) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
 
@@ -315,6 +321,28 @@ private fun SelectedSpotBottomBar(
                 enabled = canReserve,
             )
         }
+    }
+}
+
+/** Invisible: ocupa lo que ocuparía el lugar elegido con el aviso más largo, para fijar el alto. */
+@Composable
+private fun TrayPlaceholder() {
+    val hints = listOf(
+        stringResource(R.string.plan_selected_free_hint),
+        stringResource(R.string.plan_selected_not_free_hint, SpotStatus.OUT_OF_SERVICE.label().lowercase()),
+        stringResource(R.string.plan_selected_ineligible_pregnant_hint),
+        stringResource(R.string.plan_selected_ineligible_mobility_hint),
+        stringResource(R.string.plan_selected_ineligible_hint),
+    )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.alpha(0f).clearAndSetSemantics { },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.plan_selected_spot_title, "00"), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            SpotStatusChip(status = SpotStatus.OUT_OF_SERVICE)
+        }
+        Text(hints.maxBy { it.length }, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -15,7 +15,7 @@
     <string name="reserve_day_label">Día</string>
     <string name="reserve_day_value">%1$02d/%2$02d</string>
     <string name="reserve_time_label">Llegada</string>
-    <string name="reserve_tolerance_hint">Tenés %1$d minutos de tolerancia para llegar. La disponibilidad de la franja se confirma al reservar.</string>
+    <string name="reserve_tolerance_hint">Tenés %1$d minutos de tolerancia para llegar.</string>
     <string name="reserve_free_now_hint">Libres ahora de ese tipo. La disponibilidad de tu franja la confirma el servidor al reservar.</string>
     <string name="reserve_estimated_amount">Tarifa estimada: %1$s</string>
     <string name="reserve_confirm">Confirmar reserva</string>
@@ -52,12 +52,12 @@
     <string name="my_reservations_check_in_label">Para hacer el check-in te quedan</string>
     <string name="my_reservations_in_use_label">Estás estacionado · te quedan</string>
     <string name="my_reservations_overstay_label">Te pasaste del fin de la franja</string>
-    <string name="my_reservations_overstay_body">La franja reservada ya terminó. Salí y liberá el lugar para que lo use otro.</string>
+    <string name="my_reservations_overstay_body">La franja reservada ya terminó. Cuando te vayas, liberá el lugar para que lo use otro.</string>
     <string name="my_reservations_check_in_opens_label">El check-in se habilita a las</string>
     <string name="my_reservations_check_in_opens">El check-in se habilita a las %1$s.</string>
     <string name="my_reservations_time_left">Te quedan %1$s de la franja reservada</string>
     <string name="my_reservations_check_in">Hacer check-in</string>
-    <string name="my_reservations_check_out">Ver la estadía y salir</string>
+    <string name="my_reservations_check_out">Ver mi estadía</string>
     <string name="my_reservations_cancel">Cancelar reserva</string>
     <string name="my_reservations_cancel_title">¿Cancelar la reserva?</string>
     <string name="my_reservations_cancel_body">Se libera el lugar y no se puede deshacer. Para cambiar la hora o la duración, cancelá y reservá de nuevo.</string>

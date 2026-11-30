@@ -1,5 +1,6 @@
 package com.sensorpark.feature.parking
 
+import com.sensorpark.core.ui.components.scheduleText
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -567,12 +568,8 @@ internal fun formatTime(instant: Instant): String = timeFormat.format(instant)
 @Composable
 private fun Info(lot: ParkingLot) {
     val items = buildList {
-        lot.schedule?.let {
-            add(
-                stringResource(R.string.detail_schedule) to
-                    stringResource(R.string.detail_schedule_value, it.opensAt.toString(), it.closesAt.toString()),
-            )
-        }
+        // Siempre: sin horario cargado también se dice ("Abierto las 24 horas").
+        add(stringResource(R.string.detail_schedule) to scheduleText(lot.schedule))
         if (lot.toleranceMinutes > 0) {
             add(stringResource(R.string.detail_tolerance) to stringResource(R.string.detail_tolerance_value, lot.toleranceMinutes))
         }

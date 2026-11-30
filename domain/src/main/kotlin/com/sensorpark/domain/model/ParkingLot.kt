@@ -6,7 +6,10 @@ import java.time.LocalTime
 data class Coordinates(val latitude: Double, val longitude: Double)
 
 /** Horario de atención del estacionamiento. */
-data class Schedule(val opensAt: LocalTime, val closesAt: LocalTime)
+data class Schedule(val opensAt: LocalTime, val closesAt: LocalTime) {
+    /** Abierto desde [opensAt] (incluido) hasta [closesAt] (excluido), en el mismo día. */
+    fun isOpenAt(time: LocalTime): Boolean = !time.isBefore(opensAt) && time.isBefore(closesAt)
+}
 
 /**
  * Estacionamiento con sus contadores de lugares. Los contadores los mantiene el backend, así que
@@ -31,6 +34,9 @@ data class ParkingLot(
     fun capacityOf(type: SpotType): Int = capacityByType[type] ?: 0
 
     fun freeSpotsOf(type: SpotType): Int = freeSpotsByType[type] ?: 0
+
+    /** Sin horario cargado, se toma como abierto todo el día. */
+    fun isOpenAt(time: LocalTime): Boolean = schedule?.isOpenAt(time) ?: true
 }
 
 /** Resultado de una búsqueda por cercanía: el estacionamiento y a cuántos metros está. */

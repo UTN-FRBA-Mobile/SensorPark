@@ -1,5 +1,7 @@
 package com.sensorpark.feature.map
 
+import com.sensorpark.domain.reservation.ReservationRules
+import java.time.LocalTime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sensorpark.domain.model.Coordinates
@@ -177,8 +179,13 @@ class NearbyParkingLotsViewModel internal constructor(
 
     fun toggleOnlyWithFreeSpots() = _filter.update { it.copy(onlyWithFreeSpots = !it.onlyWithFreeSpots) }
 
-    /** Elegir el tipo que ya estaba elegido lo saca. */
-    fun selectSpotType(type: SpotType) = _filter.update { it.copy(spotType = type.takeIf { t -> t != it.spotType }) }
+    /** Elección única: null es "Todos". */
+    fun selectSpotType(type: SpotType?) = _filter.update { it.copy(spotType = type) }
+
+    /** "Abiertos ahora" toma la hora argentina del momento en que se enciende. */
+    fun toggleOpenNow() = _filter.update {
+        it.copy(openAt = if (it.openAt == null) LocalTime.now(ReservationRules.ZONE) else null)
+    }
 
     fun toggleFavoritesOnly() = _favoritesOnly.update { !it }
 

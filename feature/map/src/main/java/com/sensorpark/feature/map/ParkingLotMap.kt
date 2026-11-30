@@ -1,5 +1,6 @@
 package com.sensorpark.feature.map
 
+import com.sensorpark.core.ui.components.scheduleText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -229,6 +230,11 @@ internal fun ParkingLotMap(
                             text = "${formatDistance(distance)} · ${lot.address}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = scheduleText(lot.schedule),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),

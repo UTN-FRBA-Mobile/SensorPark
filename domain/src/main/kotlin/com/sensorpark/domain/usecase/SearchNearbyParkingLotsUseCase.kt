@@ -1,5 +1,6 @@
 package com.sensorpark.domain.usecase
 
+import java.time.LocalTime
 import com.sensorpark.domain.geo.distanceMeters
 import com.sensorpark.domain.model.Coordinates
 import com.sensorpark.domain.model.DataResult
@@ -21,8 +22,13 @@ data class ParkingLotFilter(
     val spotType: SpotType? = null,
     val onlyWithFreeSpots: Boolean = false,
     val favoriteIds: Set<String>? = null,
+    /** Hora argentina para "Abiertos ahora": sólo los que están abiertos a esa hora. Null: todos. */
+    val openAt: LocalTime? = null,
 ) {
-    fun matches(lot: ParkingLot): Boolean = (favoriteIds == null || lot.id in favoriteIds) && matchesSpots(lot)
+    fun matches(lot: ParkingLot): Boolean =
+        (favoriteIds == null || lot.id in favoriteIds) &&
+            (openAt == null || lot.isOpenAt(openAt)) &&
+            matchesSpots(lot)
 
     private fun matchesSpots(lot: ParkingLot): Boolean = when {
         spotType == null -> !onlyWithFreeSpots || lot.freeSpots > 0

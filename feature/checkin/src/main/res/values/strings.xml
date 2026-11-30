@@ -1,5 +1,6 @@
 <resources>
     <string name="check_in_title">Check-in</string>
+    <string name="stay_title">Mi estadía</string>
     <string name="check_in_unknown_lot">Estacionamiento</string>
     <string name="check_in_spot">Lugar %1$s</string>
     <string name="check_in_slot">De %1$s a %2$s</string>
@@ -31,7 +32,11 @@
     <string name="check_in_spot_reassigned">Listo, te asignamos otro lugar. Fijate arriba cuál te tocó.</string>
     <string name="check_in_no_other_spot">No queda ningún otro lugar de ese tipo. Avisá en la entrada del estacionamiento.</string>
 
-    <string name="check_out_action">Salir</string>
+    <string name="check_out_action">Liberar el lugar</string>
+    <string name="check_out_confirm_title">¿Ya te fuiste del lugar %1$s?</string>
+    <string name="check_out_confirm_text">Termina tu estadía y el lugar queda libre para otra persona. No se puede deshacer.</string>
+    <string name="check_out_confirm_yes">Sí, liberar</string>
+    <string name="check_out_confirm_no">Todavía no</string>
     <string name="check_out_until">Reservado hasta las %1$s</string>
     <string name="check_out_summary_title">Listo, liberaste el lugar</string>
     <string name="check_out_summary_stay">Estuviste %1$d min de los %2$d reservados</string>

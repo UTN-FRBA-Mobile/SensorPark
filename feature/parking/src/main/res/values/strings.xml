@@ -2,7 +2,6 @@
 <resources>
     <string name="detail_free_of_total">%1$d de %2$d lugares libres</string>
     <string name="detail_schedule">Horario</string>
-    <string name="detail_schedule_value">%1$s a %2$s</string>
     <string name="detail_tolerance">Tolerancia de llegada</string>
     <string name="detail_tolerance_value">%1$d min</string>
     <string name="detail_rate">Tarifa</string>

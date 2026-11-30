@@ -146,7 +146,7 @@ class ReservationScreensUiTest {
 
         compose.onNodeWithText("En uso").assertExists()
         compose.onNodeWithText("te quedan", substring = true).assertExists()
-        compose.onNodeWithText("Ver la estadía y salir").assertExists()
+        compose.onNodeWithText("Ver mi estadía").assertExists()
     }
 
     @Test
